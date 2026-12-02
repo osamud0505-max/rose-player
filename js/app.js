@@ -49,7 +49,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B17';
+const BUILD = 'B18';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -106,6 +106,7 @@ function render() {
   }
   updateMediaSession();
   viz.setPlaying(state.isPlaying);
+  syncKeepAlive();
   markNowPlaying();
   tick();
 }
@@ -639,6 +640,32 @@ function updateMediaSession() {
   } catch { /* ignore */ }
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// The Spotify SDK plays its audio inside its own hidden iframe, so the phone's media notification
+// reads THAT frame (no song info, so it falls back to the site name and icon) and ignores ours.
+// Chrome routes the notification to the top-most frame that is playing media, so we play a
+// silent loop in Rose Player itself while the in-app player is going; then our title, disc
+// picture and buttons are the ones the phone shows.
+const keepAlive = (() => {
+  const rate = 8000, secs = 2, n = rate * secs;
+  const buf = new ArrayBuffer(44 + n), d = new DataView(buf);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) d.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt ');
+  d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, rate, true); d.setUint32(28, rate, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true);
+  w(36, 'data'); d.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) d.setUint8(44 + i, 128);
+  const a = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+  a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', '');
+  return a;
+})();
+function syncKeepAlive() {
+  const want = outputMode === 'browser' && state.isPlaying && !!sdkDeviceId && state.device?.id === sdkDeviceId;
+  if (want && keepAlive.paused) keepAlive.play().then(() => { metaRefresh(); }).catch(() => {});
+  else if (!want && !keepAlive.paused) keepAlive.pause();
+}
+function metaRefresh() { if ('mediaSession' in navigator) navigator.mediaSession.metadata = null; updateMediaSession(); }
+
 if ('mediaSession' in navigator) {
   const h = (a, fn) => { try { navigator.mediaSession.setActionHandler(a, fn); } catch { /* unsupported */ } };
   h('play', () => $('btnPlay').click());
