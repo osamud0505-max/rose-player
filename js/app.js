@@ -315,10 +315,13 @@ async function loadLibrary(force = false) {
   box.innerHTML = '<div class="li-empty">Loading…</div>';
   try {
     const items = [];
-    for (let offset = 0; offset < 200; offset += 50) {
+    // Step by what Spotify actually returned, and keep going while it says there's more.
+    for (let offset = 0, guard = 0; guard < 40; guard++) {
       const page = await api.myPlaylists(offset);
-      items.push(...(page?.items || []).filter(Boolean));
-      if (!page?.next) break;
+      const raw = page?.items || [];
+      items.push(...raw.filter(Boolean));
+      offset += raw.length;
+      if (!raw.length || (!page?.next && !(offset < (page?.total ?? 0)))) break;
     }
     const rows = [
       `<button class="li" data-liked="1"><span class="ph" style="background:linear-gradient(135deg,var(--accent),var(--spec-hi))"></span><span class="txt"><div class="t1">♥ Liked Songs</div><div class="t2">Your saved tracks</div></span></button>`,
@@ -360,10 +363,17 @@ async function openTracks(src) {
   $('tvSub').textContent = 'LOADING…';
   $('trackList').innerHTML = '<div class="li-empty">Loading songs…</div>';
   try {
-    for (let offset = 0; offset < 2000; offset += 50) {
+    // Page by what Spotify actually returned (not a fixed 50), and keep going while it
+    // reports a next page OR we're still short of its total. Relying on `next` alone,
+    // or assuming full pages, can stop early and hide the newest songs at the end.
+    let total = 0;
+    for (let offset = 0, guard = 0; guard < 400; guard++) {
       const page = src.liked ? await api.likedTracks(offset) : await api.playlistItems(src.id, offset);
       if (view?.token !== token) return;                 // user went back or opened another
-      const got = (page?.items || [])
+      const raw = page?.items || [];
+      total = page?.total ?? total;
+      offset += raw.length;
+      const got = raw
         .map((x) => x.item || x.track)                      // `item` after Spotify's 2026 rename
         .filter((t) => t && t.uri && t.type !== 'episode')
         .map((t) => ({
@@ -375,9 +385,10 @@ async function openTracks(src) {
         }));
       view.tracks.push(...got);
       renderTracks();
-      if (!page?.next) break;
+      if (!raw.length || (!page?.next && !(offset < total))) break;
     }
-    $('tvSub').textContent = `${view.tracks.length} SONGS`;
+    const skipped = total - view.tracks.length;
+    $('tvSub').textContent = `${view.tracks.length} SONGS` + (skipped > 0 ? ` · ${skipped} UNAVAILABLE` : '');
     if (!view.tracks.length) $('trackList').innerHTML = '<div class="li-empty">This playlist is empty.</div>';
   } catch (e) {
     if (view?.token !== token) return;
