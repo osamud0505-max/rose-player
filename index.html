@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Archivo+Black&family=Silkscreen&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=7">
+  <link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -102,7 +102,7 @@
         <div class="lower-row">
           <div class="vol">
             <button class="mini" id="btnMute" aria-label="Mute"><svg><use href="#i-vol"/></svg></button>
-            <input type="range" class="slider vol-slider" id="volume" min="0" max="100" value="60" aria-label="Volume">
+            <div class="vol-track"><i class="vol-dots" aria-hidden="true"></i><input type="range" class="slider vol-slider" id="volume" min="0" max="100" value="60" aria-label="Volume"></div>
           </div>
           <div class="pills">
             <button class="pill" id="btnEject" aria-label="Devices"><svg><use href="#i-eject"/></svg></button>

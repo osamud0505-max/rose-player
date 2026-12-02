@@ -40,6 +40,7 @@ export const THEMES = {
       '--lcd-bg': '#1c1518', '--lcd-bg-2': '#100b0d', '--lcd-fg': '#ff9fb6', '--lcd-dim': '#3f2a31',
       '--spec-lo': '#c4456a', '--spec-hi': '#ffd1dc', '--accent': '#ff6f91',
       '--list-bg': '#2b2024', '--list-fg': '#f7dfe5', '--list-sel': '#6d3a4a', '--btn-face': '#634c56', '--btn-face-lo': '#382930',
+      '--emboss': 'rgba(0,0,0,.6)', '--gloss': 'rgba(255,255,255,.4)',
     },
   },
   butter: {

@@ -1,8 +1,8 @@
 // Rose Player: UI wiring. State flows one way: Spotify -> `state` -> render().
 import * as auth from './auth.js';
 import { api, ApiError } from './api.js?v=4';
-import { THEMES, applyTheme, savedTheme } from './themes.js?v=4';
-import { createVisualizer } from './visualizer.js?v=4';
+import { THEMES, applyTheme, savedTheme } from './themes.js?v=5';
+import { createVisualizer } from './visualizer.js?v=5';
 import { DISCS, cdMarkup, savedDisc, saveDisc, setCustomArt } from './discs.js?v=8';
 
 const $ = (id) => document.getElementById(id);
@@ -49,6 +49,7 @@ function toast(msg, ms = 3200) {
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
+  input.parentElement?.style.setProperty('--fill', `${pct}%`);
 }
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

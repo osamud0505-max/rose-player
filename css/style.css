@@ -506,3 +506,115 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 .case.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
 .case .name { position: absolute; left: 0; right: 0; bottom: -1px; font: 8px "Silkscreen", monospace; color: rgba(255,255,255,.75); text-align: center; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .case.down { transform: scale(.96); }
+
+/* ================= molded controls (v8): bezel rings, carved trays, groove sliders ================= */
+:root {
+  --bezel: linear-gradient(180deg, color-mix(in srgb, var(--edge) 80%, #000) 0%, color-mix(in srgb, var(--shell-lo) 55%, var(--edge)) 45%, color-mix(in srgb, var(--shell-hi) 80%, var(--shell)) 100%);
+  --emboss: rgba(255,255,255,.85);
+  --gloss: rgba(255,255,255,.95);
+  --face-mid: color-mix(in srgb, var(--btn-face) 55%, var(--btn-face-lo));
+  --carve: linear-gradient(180deg, color-mix(in srgb, var(--shell-lo) 80%, var(--edge)) 0%, var(--shell-lo) 30%, var(--shell) 100%);
+  --carve-shadow: inset 0 3px 5px rgba(0,0,0,.32), inset 0 1px 1px rgba(0,0,0,.35), inset 0 -1px 0 rgba(255,255,255,.55), 0 1px 0 rgba(255,255,255,.85);
+}
+/* each round button = dark recessed bezel ring + domed glossy cap */
+.tbtn, .mini, .tbtn.down, .mini.down {
+  position: relative; border: 0;
+  background: var(--bezel);
+  box-shadow: 0 1px 0 rgba(255,255,255,.85), inset 0 0 0 1px rgba(0,0,0,.18);
+}
+.tbtn::before, .mini::before {
+  content: ''; position: absolute; inset: 3px; border-radius: 50%;
+  background:
+    radial-gradient(ellipse 72% 46% at 50% 16%, var(--gloss), color-mix(in srgb, var(--gloss) 35%, transparent) 55%, transparent 75%),
+    radial-gradient(circle at 50% 75%, var(--btn-face) 0%, var(--face-mid) 55%, color-mix(in srgb, var(--btn-face-lo) 80%, var(--edge)) 100%);
+  box-shadow: inset 0 -2px 3px rgba(0,0,0,.2), inset 0 1px 0 #fff, 0 1px 2px rgba(0,0,0,.5);
+  transition: none;
+}
+.mini::before { inset: 2.5px; }
+.tbtn.down::before, .mini.down::before {
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--btn-face-lo) 85%, var(--edge)) 0%, var(--face-mid) 70%, var(--btn-face) 100%);
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.45), 0 0 1px rgba(0,0,0,.5);
+}
+.tbtn svg, .mini svg { position: relative; z-index: 1; filter: drop-shadow(0 1px 0 var(--emboss)); }
+.tbtn { width: 48px; height: 48px; color: color-mix(in srgb, var(--ink) 70%, var(--edge)); }
+.mini { width: 31px; height: 31px; }
+
+/* carved channels the buttons sit in */
+.tray { gap: 3px; padding: 5px 6px; background: var(--carve); box-shadow: var(--carve-shadow); }
+.side { padding: 5px 7px 5px 5px; border-radius: 20px; background: var(--carve); box-shadow: var(--carve-shadow); gap: 5px 6px; }
+.pills { padding: 4px; border-radius: 18px; background: var(--carve); box-shadow: var(--carve-shadow); gap: 3px; }
+.led {
+  width: 8px; height: 8px;
+  border: 0;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--edge) 70%, #000), 0 1px 0 1.5px rgba(255,255,255,.7);
+}
+.led.on { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--edge) 70%, #000), 0 1px 0 1.5px rgba(255,255,255,.7), 0 0 7px 1px var(--accent); }
+
+/* pill buttons: thick outline, satin face, embossed label */
+.pill {
+  border: 1.5px solid color-mix(in srgb, var(--edge) 85%, #000);
+  background:
+    linear-gradient(180deg, var(--gloss) 0%, color-mix(in srgb, var(--gloss) 55%, transparent) 45%, transparent 52%),
+    linear-gradient(180deg, var(--btn-face) 0%, var(--face-mid) 60%, var(--btn-face-lo) 100%);
+  box-shadow: inset 0 -1px 2px rgba(0,0,0,.15), 0 1px 1px rgba(0,0,0,.35);
+  color: color-mix(in srgb, var(--ink) 80%, var(--edge));
+  text-shadow: 0 1px 0 var(--emboss);
+}
+.pills .pill { height: 28px; }
+.pill.down { background: linear-gradient(180deg, var(--btn-face-lo), var(--face-mid)); box-shadow: inset 0 2px 4px rgba(0,0,0,.4); }
+
+/* sliders: a real groove pressed into the panel, glossy pill thumb */
+.slider::-webkit-slider-runnable-track {
+  height: 5px; border: 0; border-radius: 3px;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 85%, #000 5%) 0 var(--fill), transparent var(--fill)),
+    linear-gradient(180deg, color-mix(in srgb, var(--edge) 80%, #000), color-mix(in srgb, var(--shell-lo) 60%, var(--edge)));
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.9);
+}
+.slider::-webkit-slider-thumb {
+  width: 42px; height: 17px; margin-top: -6px; border-radius: 9px;
+  border: 1.5px solid color-mix(in srgb, var(--edge) 85%, #000);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,1) 0%, rgba(255,255,255,.7) 40%, rgba(255,255,255,0) 50%),
+    linear-gradient(180deg, var(--btn-face), var(--face-mid) 60%, var(--btn-face-lo));
+  box-shadow: inset 0 -1px 2px rgba(0,0,0,.15), 0 2px 3px rgba(0,0,0,.4);
+}
+.slider:active::-webkit-slider-thumb { background: linear-gradient(180deg, var(--btn-face-lo), var(--face-mid)); box-shadow: inset 0 2px 3px rgba(0,0,0,.35), 0 1px 1px rgba(0,0,0,.3); }
+.slider::-moz-range-track { height: 5px; border: 0; background: color-mix(in srgb, var(--edge) 80%, #000); box-shadow: inset 0 1px 2px rgba(0,0,0,.5); }
+
+/* volume: a row of dots that grow left to right and light up, over a groove */
+.vol-track { position: relative; flex: 1; height: 34px; min-width: 0; }
+.vol-track .vol-slider { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; }
+.vol-slider::-webkit-slider-runnable-track { height: 4px; }
+.vol-slider::-webkit-slider-thumb { width: 32px; height: 15px; margin-top: -6px; }
+.vol-dots {
+  position: absolute; left: 6px; right: 6px; top: 2px; height: 9px;
+  background: linear-gradient(90deg, var(--accent) 0 var(--fill, 60%), color-mix(in srgb, var(--edge) 45%, var(--shell-lo)) var(--fill, 60%));
+  -webkit-mask: radial-gradient(circle closest-side, #000 85%, transparent) 0.00% 50% / 3.0px 3.0px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 8.33% 50% / 3.4px 3.4px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 16.67% 50% / 3.8px 3.8px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 25.00% 50% / 4.2px 4.2px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 33.33% 50% / 4.7px 4.7px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 41.67% 50% / 5.1px 5.1px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 50.00% 50% / 5.5px 5.5px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 58.33% 50% / 5.9px 5.9px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 66.67% 50% / 6.3px 6.3px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 75.00% 50% / 6.8px 6.8px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 83.33% 50% / 7.2px 7.2px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 91.67% 50% / 7.6px 7.6px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 100.00% 50% / 8.0px 8.0px no-repeat;
+  mask: radial-gradient(circle closest-side, #000 85%, transparent) 0.00% 50% / 3.0px 3.0px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 8.33% 50% / 3.4px 3.4px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 16.67% 50% / 3.8px 3.8px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 25.00% 50% / 4.2px 4.2px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 33.33% 50% / 4.7px 4.7px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 41.67% 50% / 5.1px 5.1px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 50.00% 50% / 5.5px 5.5px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 58.33% 50% / 5.9px 5.9px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 66.67% 50% / 6.3px 6.3px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 75.00% 50% / 6.8px 6.8px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 83.33% 50% / 7.2px 7.2px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 91.67% 50% / 7.6px 7.6px no-repeat,
+    radial-gradient(circle closest-side, #000 85%, transparent) 100.00% 50% / 8.0px 8.0px no-repeat;
+  filter: drop-shadow(0 1px 0 rgba(255,255,255,.8));
+}
