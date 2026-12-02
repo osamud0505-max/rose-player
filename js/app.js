@@ -1,8 +1,8 @@
 // Rose Player: UI wiring. State flows one way: Spotify -> `state` -> render().
 import * as auth from './auth.js';
-import { api, ApiError } from './api.js?v=2';
-import { THEMES, applyTheme, savedTheme } from './themes.js';
-import { createVisualizer } from './visualizer.js';
+import { api, ApiError } from './api.js?v=3';
+import { THEMES, applyTheme, savedTheme } from './themes.js?v=3';
+import { createVisualizer } from './visualizer.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -62,7 +62,10 @@ function render() {
   $('lcdState').classList.toggle('off', !state.isPlaying);
 
   $('chipVol').textContent = state.volume == null ? '--' : String(state.volume);
-  $('chipDevice').textContent = state.device ? state.device.name.toUpperCase() : (state.loggedIn ? 'NO DEVICE' : 'NOT CONNECTED');
+  $('chipDevice').textContent = '∞ ' + (state.device ? state.device.name.toUpperCase() : (state.loggedIn ? 'NO DEVICE' : 'NOT CONNECTED'));
+  $('chipSrc').textContent = !state.device ? '--' : (state.device.id && state.device.id === sdkDeviceId ? 'APP' : 'SPOT');
+  $('ledShuf').classList.toggle('on', state.shuffle);
+  $('ledRpt').classList.toggle('on', state.repeat !== 'off');
   $('flagShuf').classList.toggle('on', state.shuffle);
   $('flagRpt').classList.toggle('on', state.repeat !== 'off');
   $('flagRpt').textContent = state.repeat === 'track' ? 'RPT1' : 'RPT';
@@ -343,6 +346,7 @@ $('libList').addEventListener('click', (ev) => {
 let view = null;      // { liked, id, uri, name, tracks: [{uri,name,artists,ms}], token }
 function showTrackView(on) {
   $('libList').hidden = on;
+  $('libHead').hidden = on;
   $('trackView').hidden = !on;
 }
 $('btnBack').addEventListener('click', () => { view = null; showTrackView(false); });
@@ -450,20 +454,29 @@ $('devList').addEventListener('click', (ev) => {
 });
 $('btnRefreshDev').addEventListener('click', loadDevices);
 
+const SKIN_IDS = Object.keys(THEMES);
+let skinCursor = Math.max(0, SKIN_IDS.indexOf(savedTheme()));
 function renderSkins() {
   const cur = savedTheme();
-  $('skinList').innerHTML = Object.entries(THEMES).map(([id, t]) => {
-    const v = { ...THEMES.rosewater.vars, ...t.vars };
-    const shell = v['--shell'] || '#ead0d5', lcd = v['--lcd-bg'] || '#3d3437', acc = v['--accent'] || '#d77a8f';
-    return `<button class="skin${id === cur ? ' sel' : ''}" data-id="${id}"><span class="skin-swatch"><span style="background:linear-gradient(180deg,${shell},${lcd})"></span><span style="background:${acc}"></span></span>${esc(t.name)}</button>`;
+  $('skinList').innerHTML = SKIN_IDS.map((id, i) => {
+    const v = THEMES[id].vars;
+    const shell = v['--shell'] || '#dcc4c8', acc = v['--accent'] || '#e0788e', lcd = v['--lcd-bg'] || '#4a4245';
+    return `<button class="li${i === skinCursor ? ' sel' : ''}" data-id="${id}"><span class="skin-dot" style="background:linear-gradient(90deg,${shell} 0 50%,${lcd} 50% 75%,${acc} 75%)"></span><span class="txt"><div class="t1">${esc(THEMES[id].name)}${id === cur ? ' ✓' : ''}</div></span></button>`;
   }).join('');
+  $('skinList').querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+}
+function pickSkin(i, apply) {
+  skinCursor = (i + SKIN_IDS.length) % SKIN_IDS.length;
+  if (apply) applyTheme(SKIN_IDS[skinCursor]);
+  renderSkins();
 }
 $('skinList').addEventListener('click', (ev) => {
-  const b = ev.target.closest('.skin');
-  if (!b) return;
-  applyTheme(b.dataset.id);
-  renderSkins();
+  const b = ev.target.closest('.li');
+  if (b) pickSkin(SKIN_IDS.indexOf(b.dataset.id), true);
 });
+$('skinPrev').addEventListener('click', () => pickSkin(skinCursor - 1, false));
+$('skinNext').addEventListener('click', () => pickSkin(skinCursor + 1, false));
+$('skinSwitch').addEventListener('click', () => pickSkin(skinCursor, true));
 
 // ---------------------------------------------------------------- setup sheet
 function openSheet() {
@@ -477,6 +490,21 @@ function closeSheet() { $('sheet').hidden = true; $('sheetErr').hidden = true; }
 function sheetError(msg) { const e = $('sheetErr'); e.textContent = msg; e.hidden = false; $('sheet').hidden = false; }
 
 $('btnMenu').addEventListener('click', openSheet);
+$('btnX').addEventListener('click', openSheet);
+$('btnShade').addEventListener('click', () => $('window').classList.toggle('shaded'));
+$('btnFull').addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else document.documentElement.requestFullscreen?.().catch(() => toast('Full screen isn’t available here.'));
+});
+$('btnEject').addEventListener('click', () => showPane('pane-dev'));
+$('btnPL').addEventListener('click', () => showPane('pane-lib'));
+let volBeforeMute = null;
+$('btnMute').addEventListener('click', () => {
+  const v = $('volume');
+  if (Number(v.value) > 0) { volBeforeMute = Number(v.value); v.value = 0; }
+  else v.value = volBeforeMute ?? 50;
+  v.dispatchEvent(new Event('input'));
+});
 $('btnCloseSheet').addEventListener('click', closeSheet);
 $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) closeSheet(); });
 $('btnCopy').addEventListener('click', async () => {
@@ -542,3 +570,115 @@ async function boot() {
   poll();
 }
 boot();
+
+// ---------------------------------------------------------------- menus (File / Play / Options / View / Help)
+const MENUS = {
+  file: () => [
+    state.loggedIn ? ['Disconnect Spotify', () => $('btnLogout').click()] : ['Connect Spotify…', openSheet],
+    ['Setup…', openSheet],
+  ],
+  play: () => [
+    ['Play', () => $('btnPlay').click(), 'X'],
+    ['Pause', () => $('btnPause').click(), 'C'],
+    ['Stop', () => $('btnStop').click(), 'V'],
+    '-',
+    ['Previous', () => $('btnPrev').click(), 'Z'],
+    ['Next', () => $('btnNext').click(), 'B'],
+    '-',
+    ['Shuffle', () => $('btnShuffle').click(), 'S', state.shuffle],
+    ['Repeat', () => $('btnRepeat').click(), 'R', state.repeat !== 'off'],
+  ],
+  options: () => [
+    ['Color themes…', () => showPane('pane-skin')],
+    ['Show time remaining', () => { showRemaining = !showRemaining; tick(); }, '', showRemaining],
+    ['Button clicks', () => setClicks(!clicksOn), '', clicksOn],
+    ['Windowshade mode', () => $('window').classList.toggle('shaded'), '', $('window').classList.contains('shaded')],
+  ],
+  view: () => [
+    ['Now spinning', () => showPane('pane-disc')],
+    ['Playlists', () => showPane('pane-lib')],
+    ['Devices', () => showPane('pane-dev')],
+    ['Color themes', () => showPane('pane-skin')],
+  ],
+  help: () => [
+    ['Setup guide', () => window.open('https://github.com/osamud0505-max/rose-player#one-time-setup', '_blank')],
+    ['About Rose Player', () => toast('ROSE PLAYER v0.3 ✿ made for osamu')],
+  ],
+};
+let openMenu = null;
+function closeMenu() {
+  openMenu = null;
+  $('dropdown').hidden = true;
+  document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open'));
+}
+function showMenu(btn) {
+  const name = btn.dataset.menu;
+  if (openMenu === name) { closeMenu(); return; }
+  closeMenu();
+  openMenu = name;
+  btn.classList.add('open');
+  const dd = $('dropdown');
+  const items = MENUS[name]();
+  dd.innerHTML = items.map((it, i) => it === '-' ? '<div class="dd-sep"></div>'
+    : `<button class="dd-item${it[3] ? ' on' : ''}" data-i="${i}"><span>${esc(it[0])}</span><span class="k">${esc(it[2] || '')}</span></button>`).join('');
+  const r = btn.getBoundingClientRect(), w = $('window').getBoundingClientRect();
+  dd.style.left = `${Math.min(r.left - w.left, w.width - 206)}px`;
+  dd.style.top = `${r.bottom - w.top}px`;
+  dd.hidden = false;
+  dd.onclick = (ev) => {
+    const b = ev.target.closest('.dd-item');
+    if (!b) return;
+    const fn = items[b.dataset.i][1];
+    closeMenu();
+    fn();
+  };
+}
+document.querySelectorAll('.menu').forEach((m) => m.addEventListener('click', (ev) => { ev.stopPropagation(); showMenu(m); }));
+document.addEventListener('click', (ev) => { if (openMenu && !ev.target.closest('#dropdown')) closeMenu(); });
+
+// keyboard shortcuts, old-player style (desktop)
+document.addEventListener('keydown', (ev) => {
+  if (ev.target.closest('input')) return;
+  const map = { z: 'btnPrev', x: 'btnPlay', c: 'btnPause', v: 'btnStop', b: 'btnNext', s: 'btnShuffle', r: 'btnRepeat' };
+  const id = map[ev.key.toLowerCase()];
+  if (id) $(id).click();
+  if (ev.key === 'Escape') { closeMenu(); closeSheet(); }
+});
+
+// ---------------------------------------------------------------- instant pressed-in feel + optional click sound
+const PRESSABLE = '.tbtn, .mini, .pill, .tb-btn, .tb-icon, .li, .tr, .menu, .dd-item, .tab';
+let pressed = null, pressTimer = 0;
+function release() { clearTimeout(pressTimer); pressed?.classList.remove('down'); pressed = null; }
+document.addEventListener('pointerdown', (ev) => {
+  const el = ev.target.closest(PRESSABLE);
+  if (!el) return;
+  release();
+  pressed = el;
+  // list rows wait a beat so a scroll doesn't flash them
+  if (el.matches('.li, .tr')) pressTimer = setTimeout(() => el.classList.add('down'), 70);
+  else { el.classList.add('down'); clickSound(); }
+}, { passive: true });
+['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach((t) =>
+  document.addEventListener(t, (ev) => {
+    if (t === 'pointerup' && pressed?.matches('.li, .tr') && pressed.contains(ev.target)) clickSound();
+    setTimeout(release, t === 'pointerup' ? 60 : 0);
+  }, { passive: true, capture: true }));
+
+let clicksOn = (() => { try { return localStorage.getItem('rp.clicks') !== 'off'; } catch { return true; } })();
+function setClicks(on) { clicksOn = on; try { localStorage.setItem('rp.clicks', on ? 'on' : 'off'); } catch { /* ignore */ } }
+let actx = null;
+function clickSound() {
+  if (!clicksOn) return;
+  try {
+    actx ||= new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square';
+    o.frequency.setValueAtTime(1800, t);
+    o.frequency.exponentialRampToValueAtTime(600, t + 0.025);
+    g.gain.setValueAtTime(0.035, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t + 0.045);
+  } catch { /* no audio */ }
+}
