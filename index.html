@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9c9cf">
+  <meta name="description" content="A personal Y2K-style Spotify player.">
+  <title>Rose Player</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=Silkscreen&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-prev" viewBox="0 0 24 24"><path d="M11 6v12L3 12zM20 6v12l-8-6z"/></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="M13 6v12l8-6zM4 6v12l8-6z"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+      <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 3.8c1.1 1.6 2.3 2.6 4.3 2.6H19v-2.5l3.5 3.5-3.5 3.5V18h-1.5c-3 0-4.7-1.5-6.1-3.6l-2.4-3.8C8.3 9.7 7.7 9.5 6.5 9.5H3zm0 9.5h3.5c.9 0 1.5-.2 2.1-.8l1.4 2.1c-1 .9-2.1 1.2-3.5 1.2H3zM17.5 7H19V4.5L22.5 8 19 11.5V9.5h-1.5c-1 0-1.6.2-2.2.8l-1.4-2.1C15 7.3 16.1 7 17.5 7z"/></symbol>
+      <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M7 7h10V4l4 4.5-4 4.5V9.5H7.5c-1 0-1.5.5-1.5 1.5v1.5H3.5V11C3.5 8.6 4.9 7 7 7zm10 10H7v3l-4-4.5L7 11v3.5h9.5c1 0 1.5-.5 1.5-1.5v-1.5h2.5V13c0 2.4-1.4 4-3.5 4z"/></symbol>
+      <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM15 8.5a5 5 0 010 7M17.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M3 9h4l5-4v14l-5-4H3z"/></symbol>
+      <symbol id="i-eject" viewBox="0 0 24 24"><path d="M12 5l8 9H4zM4 16h16v3H4z"/></symbol>
+    </defs>
+  </svg>
+
+  <main class="shell" id="shell">
+    <!-- ===== Main deck ===== -->
+    <section class="deck" aria-label="Player">
+      <header class="titlebar">
+        <span class="tb-dot" aria-hidden="true"></span>
+        <span class="tb-rail" aria-hidden="true"></span>
+        <h1 class="tb-title">ROSE&#8239;PLAYER</h1>
+        <span class="tb-rail" aria-hidden="true"></span>
+        <button class="tb-btn" id="btnMenu" aria-label="Settings">&#9776;</button>
+      </header>
+
+      <div class="lcd" id="lcd">
+        <div class="lcd-top">
+          <div class="lcd-left">
+            <span class="lcd-state" id="lcdState" aria-hidden="true">&#9654;</span>
+            <span class="lcd-time" id="lcdTime">0:00</span>
+          </div>
+          <div class="lcd-mid">
+            <div class="lcd-row"><span class="lcd-lbl">VOL</span><span class="lcd-chip" id="chipVol">--</span></div>
+            <div class="lcd-row"><span class="lcd-chip wide" id="chipDevice">NO SIGNAL</span></div>
+            <div class="lcd-row">
+              <span class="lcd-flag" id="flagShuf">SHUF</span>
+              <span class="lcd-flag" id="flagRpt">RPT</span>
+            </div>
+          </div>
+          <canvas class="lcd-spec" id="spectrum" width="150" height="72" aria-hidden="true"></canvas>
+        </div>
+        <div class="marquee" aria-live="polite">
+          <div class="marquee-track" id="marquee"><span id="marqueeText">ROSE PLAYER  ✿  PRESS PLAY</span></div>
+        </div>
+      </div>
+
+      <div class="seek-row">
+        <input type="range" class="slider seek" id="seek" min="0" max="1000" value="0" aria-label="Seek">
+      </div>
+      <div class="time-row"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+
+      <div class="transport">
+        <button class="tbtn" id="btnPrev" aria-label="Previous"><svg><use href="#i-prev"/></svg></button>
+        <button class="tbtn big" id="btnPlay" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+        <button class="tbtn" id="btnPause" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+        <button class="tbtn" id="btnStop" aria-label="Stop"><svg><use href="#i-stop"/></svg></button>
+        <button class="tbtn" id="btnNext" aria-label="Next"><svg><use href="#i-next"/></svg></button>
+      </div>
+
+      <div class="aux-row">
+        <button class="pill-btn icon" id="btnShuffle" aria-label="Shuffle" aria-pressed="false"><svg><use href="#i-shuffle"/></svg><span class="led"></span></button>
+        <button class="pill-btn icon" id="btnRepeat" aria-label="Repeat" aria-pressed="false"><svg><use href="#i-repeat"/></svg><span class="led"></span></button>
+        <div class="vol">
+          <svg class="vol-ico" aria-hidden="true"><use href="#i-vol"/></svg>
+          <input type="range" class="slider vol-slider" id="volume" min="0" max="100" value="60" aria-label="Volume">
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Lower drawer ===== -->
+    <section class="drawer" aria-label="Library">
+      <div class="drawer-body">
+        <div class="pane active" id="pane-disc">
+          <div class="disc-wrap">
+            <div class="disc" id="disc">
+              <div class="disc-art" id="discArt"></div>
+              <div class="disc-hole"></div>
+            </div>
+            <div class="disc-meta">
+              <div class="disc-title" id="metaTitle">Nothing spinning</div>
+              <div class="disc-artist" id="metaArtist">Connect Spotify to start</div>
+              <div class="disc-album" id="metaAlbum"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pane" id="pane-lib">
+          <div class="listbox" id="libList" role="listbox" aria-label="Playlists"></div>
+        </div>
+
+        <div class="pane" id="pane-dev">
+          <p class="hint" id="devHint">Pick where the music plays. “This device” plays inside this app. Your Spotify app shows up here when it’s open.</p>
+          <div class="listbox short" id="devList" role="listbox" aria-label="Devices"></div>
+          <div class="pane-actions"><button class="pill-btn" id="btnRefreshDev">Refresh</button></div>
+        </div>
+
+        <div class="pane" id="pane-skin">
+          <div class="skin-grid" id="skinList"></div>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-pane="pane-disc" role="tab">DISC</button>
+        <button class="tab" data-pane="pane-lib" role="tab">LIBRARY</button>
+        <button class="tab" data-pane="pane-dev" role="tab">DEVICES</button>
+        <button class="tab" data-pane="pane-skin" role="tab">SKINS</button>
+      </nav>
+    </section>
+  </main>
+
+  <!-- ===== Connect / settings sheet ===== -->
+  <div class="sheet-backdrop" id="sheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <header class="titlebar small">
+        <span class="tb-dot" aria-hidden="true"></span>
+        <span class="tb-rail" aria-hidden="true"></span>
+        <h2 class="tb-title" id="sheetTitle">SETUP</h2>
+        <span class="tb-rail" aria-hidden="true"></span>
+        <button class="tb-btn" id="btnCloseSheet" aria-label="Close">&times;</button>
+      </header>
+      <div class="sheet-body">
+        <div id="setupLoggedOut">
+          <p>Paste the <b>Client ID</b> from your Spotify developer app, then connect.</p>
+          <label class="field-lbl" for="clientId">Client ID</label>
+          <input class="field" id="clientId" autocomplete="off" spellcheck="false" placeholder="32 letters and numbers">
+          <label class="field-lbl">Redirect URI (paste this into Spotify)</label>
+          <div class="copy-row"><code class="field mono" id="redirectUri"></code><button class="pill-btn" id="btnCopy">Copy</button></div>
+          <button class="pill-btn primary" id="btnConnect">Connect Spotify</button>
+          <p class="fine">Needs Spotify Premium. Nothing leaves your phone except the login with Spotify.</p>
+        </div>
+        <div id="setupLoggedIn" hidden>
+          <p>Connected as <b id="whoami">you</b>.</p>
+          <button class="pill-btn" id="btnLogout">Disconnect</button>
+        </div>
+        <p class="err" id="sheetErr" hidden></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script>
+    window.onSpotifyWebPlaybackSDKReady = function () {
+      window.__sdkReady = true;
+      document.dispatchEvent(new Event('spotify-sdk-ready'));
+    };
+  </script>
+  <script src="https://sdk.scdn.co/spotify-player.js" async></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
