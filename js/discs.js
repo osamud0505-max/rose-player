@@ -148,7 +148,7 @@ export function cdMarkup(id, size) {
 }
 
 /** A square picture of the chosen disc on a pink card, for the phone's media notification and lock screen. */
-export async function discCover(id, S = 512) {
+export async function discCover(id, S = 512, angle = 0) {
   const src = discArt(id, 640);
   const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
   const light = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = lightArt(720); });
@@ -160,13 +160,11 @@ export async function discCover(id, S = 512) {
   const bg = g.createLinearGradient(0, 0, S, S);
   bg.addColorStop(0, v('--desk', '#b89ba1')); bg.addColorStop(1, v('--desk-2', '#8f7479'));
   g.fillStyle = bg; g.fillRect(0, 0, S, S);
-  const glow = g.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.7);
+  const glow = g.createRadialGradient(S / 2, S / 2, S * 0.05, S / 2, S / 2, S * 0.6);
   glow.addColorStop(0, v('--accent', '#e0788e')); glow.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalAlpha = 0.55; g.fillStyle = glow; g.fillRect(0, 0, S, S);
-  g.fillStyle = v('--spec-hi', '#f7e6ea'); g.globalAlpha = 0.22;
-  for (let y = 16; y < S; y += 32) for (let x = (y / 32) % 2 ? 32 : 16; x < S; x += 32) { g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); }
+  g.globalAlpha = 0.45; g.fillStyle = glow; g.fillRect(0, 0, S, S);
   g.globalAlpha = 1;
-  const c = S / 2, R = S * 0.34;
+  const c = S / 2, R = S * 0.17;
   // shadow
   g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = S * 0.04; g.shadowOffsetY = S * 0.012;
   g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.restore();
@@ -174,6 +172,7 @@ export async function discCover(id, S = 512) {
   g.save();
   g.beginPath(); g.arc(c, c, R * R_EDGE, 0, Math.PI * 2); g.arc(c, c, R * R_PRINT, 0, Math.PI * 2, true); g.clip('evenodd');
   const s = Math.min(img.width, img.height);
+  g.translate(c, c); g.rotate(angle); g.translate(-c, -c);
   g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, c - R, c - R, R * 2, R * 2);
   g.restore();
   // clear hub: let the card show through, slightly frosted
