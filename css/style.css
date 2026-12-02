@@ -789,5 +789,5 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 /* v12: pinned playlists + hold menu */
 #libList .li { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .li.pinned { box-shadow: inset 3px 0 0 var(--accent); }
-.pin-mark { font-size: 11px; margin-right: 4px; }
+.pin-mark { width: 15px; height: 15px; vertical-align: -2px; margin-right: 5px; filter: drop-shadow(1px 1px 0 rgba(0,0,0,.35)); }
 .dd-title { padding: 6px 10px 5px; font: bold 11px Tahoma, Verdana, sans-serif; color: var(--ink-soft); border-bottom: 1px solid var(--edge); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }

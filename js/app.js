@@ -49,7 +49,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B26';
+const BUILD = 'B27';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -352,9 +352,16 @@ function togglePin(id) {
   renderLib();
   toast(pins.includes(id) ? 'PINNED TO TOP' : 'UNPINNED');
 }
+// Glossy pushpin drawn in the theme's own colors (no emoji).
+const PIN_SVG = `<svg class="pin-mark" viewBox="0 0 16 16" aria-label="pinned" role="img">
+<path d="M6.6 9.4 2.2 13.8" stroke="var(--ink-soft)" stroke-width="1.3" stroke-linecap="round"/>
+<path d="M6.6 9.4 3.8 12.2" stroke="#fff" stroke-opacity=".7" stroke-width=".5" stroke-linecap="round"/>
+<path d="M5 8.2 7.8 11l1.3-1.3-.4-1.6 2.6-2.6 1.5.2.9-.9-4.5-4.5-.9.9.2 1.5L5.9 5.3 4.3 4.9 3 6.2Z" fill="var(--accent)" stroke="var(--edge)" stroke-width=".7" stroke-linejoin="round"/>
+<path d="M8.6 2.9 9.9 1.6M6.4 5.6l1.9-1.9" stroke="#fff" stroke-opacity=".75" stroke-width=".9" stroke-linecap="round"/>
+</svg>`;
 function renderLib() {
   const pin = (id) => pins.includes(id);
-  const mark = (id) => (pin(id) ? '<span class="pin-mark" aria-label="pinned">📌</span>' : '');
+  const mark = (id) => (pin(id) ? PIN_SVG : '');
   const liked = { key: 'liked', html: `<button class="li${pin('liked') ? ' pinned' : ''}" data-liked="1" data-pin="liked"><span class="ph" style="background:linear-gradient(135deg,var(--accent),var(--spec-hi))"></span><span class="txt"><div class="t1">${mark('liked')}♥ Liked Songs</div><div class="t2">Your saved tracks</div></span></button>` };
   const rows = [liked, ...libItems.map((p) => {
     const img = p.images?.[0]?.url;
