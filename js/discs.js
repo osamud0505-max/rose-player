@@ -156,14 +156,17 @@ export async function discCover(id, S = 512) {
   const v = (n, d) => cs.getPropertyValue(n).trim() || d;
   const cv = document.createElement('canvas'); cv.width = cv.height = S;
   const g = cv.getContext('2d');
-  // card: theme shell colours with soft polka dots
-  const bg = g.createLinearGradient(0, 0, 0, S);
-  bg.addColorStop(0, v('--shell-hi', '#f6ecee')); bg.addColorStop(1, v('--shell', '#dcc4c8'));
+  // card in the theme's own colours (the phone tints the notification from this picture)
+  const bg = g.createLinearGradient(0, 0, S, S);
+  bg.addColorStop(0, v('--desk', '#b89ba1')); bg.addColorStop(1, v('--desk-2', '#8f7479'));
   g.fillStyle = bg; g.fillRect(0, 0, S, S);
-  g.fillStyle = v('--accent', '#e0788e'); g.globalAlpha = 0.18;
+  const glow = g.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.7);
+  glow.addColorStop(0, v('--accent', '#e0788e')); glow.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalAlpha = 0.55; g.fillStyle = glow; g.fillRect(0, 0, S, S);
+  g.fillStyle = v('--spec-hi', '#f7e6ea'); g.globalAlpha = 0.22;
   for (let y = 16; y < S; y += 32) for (let x = (y / 32) % 2 ? 32 : 16; x < S; x += 32) { g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); }
   g.globalAlpha = 1;
-  const c = S / 2, R = S * 0.4;
+  const c = S / 2, R = S * 0.34;
   // shadow
   g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = S * 0.04; g.shadowOffsetY = S * 0.012;
   g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.restore();

@@ -3,7 +3,7 @@ import * as auth from './auth.js';
 import { api, ApiError } from './api.js?v=5';
 import { THEMES, applyTheme, savedTheme } from './themes.js?v=5';
 import { createVisualizer } from './visualizer.js?v=5';
-import { DISCS, cdMarkup, discCover, savedDisc, saveDisc, setCustomArt } from './discs.js?v=9';
+import { DISCS, cdMarkup, discCover, savedDisc, saveDisc, setCustomArt } from './discs.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -49,7 +49,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B16';
+const BUILD = 'B17';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -600,31 +600,45 @@ $('btnLogout').addEventListener('click', () => {
 // ---------------------------------------------------------------- media session (lock screen, when audio plays in-app)
 let coverFor = '';
 let coverUrl = '';
-let metaKey = '';
+// Android's media notification ignores some image URLs (and the Spotify SDK can overwrite our
+// metadata), so: serve the generated cover from a real same-site URL via the service worker,
+// and re-apply our metadata whenever it's been replaced.
+async function publishCover(dataUrl, name) {
+  try {
+    if (!('caches' in window) || !navigator.serviceWorker?.controller) return dataUrl;
+    const url = new URL(`cover/${name}.png`, location.href).href;
+    const blob = await (await fetch(dataUrl)).blob();
+    const cache = await caches.open('rp-covers');
+    for (const k of await cache.keys()) await cache.delete(k);
+    await cache.put(url, new Response(blob, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' } }));
+    return url;
+  } catch { return dataUrl; }
+}
 function updateMediaSession() {
   if (!('mediaSession' in navigator)) return;
+  const ms = navigator.mediaSession;
   const t = state.track;
-  if (!t) { if (metaKey) { navigator.mediaSession.metadata = null; metaKey = ''; } return; }
-  const key = `${savedDisc()}|${document.documentElement.style.cssText.length}`;
-  const set = () => {
-    if (metaKey === `${t.id}|${coverUrl}`) return;
-    metaKey = `${t.id}|${coverUrl}`;
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: t.name, artist: t.artists, album: 'Rose Player',
-      artwork: coverUrl ? [{ src: coverUrl, sizes: '512x512', type: 'image/png' }] : [],
-    });
-  };
-  set();
+  if (!t) return;
+  const key = `${savedDisc()}-${savedTheme()}`;
   if (coverFor !== key) {
     coverFor = key;
-    discCover(savedDisc()).then((u) => { coverUrl = u; set(); }).catch(() => {});
+    discCover(savedDisc()).then((d) => publishCover(d, `${key}-${Date.now() % 1e6}`)).then((u) => { coverUrl = u; updateMediaSession(); }).catch(() => {});
   }
-  navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
+  const cur = ms.metadata;
+  const want = coverUrl || '';
+  if (!cur || cur.title !== t.name || (cur.artwork?.[0]?.src || '') !== want) {
+    ms.metadata = new MediaMetadata({
+      title: t.name, artist: t.artists, album: 'Rose Player',
+      artwork: want ? [96, 128, 192, 256, 384, 512].map((n) => ({ src: want, sizes: `${n}x${n}`, type: 'image/png' })) : [],
+    });
+  }
+  ms.playbackState = state.isPlaying ? 'playing' : 'paused';
   try {
     const dur = (t.durationMs || 0) / 1000;
-    if (dur) navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(dur, currentProgress() / 1000), playbackRate: 1 });
+    if (dur) ms.setPositionState({ duration: dur, position: Math.min(dur, currentProgress() / 1000), playbackRate: 1 });
   } catch { /* ignore */ }
 }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if ('mediaSession' in navigator) {
   const h = (a, fn) => { try { navigator.mediaSession.setActionHandler(a, fn); } catch { /* unsupported */ } };
   h('play', () => $('btnPlay').click());
