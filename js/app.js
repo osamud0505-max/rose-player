@@ -49,7 +49,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B25';
+const BUILD = 'B26';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -342,6 +342,29 @@ function showPane(id) {
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showPane(t.dataset.pane)));
 
 let libLoaded = false;
+let libItems = [];
+// Pinned playlists (ids, 'liked' = Liked Songs), newest pin first. Kept on this phone.
+let pins = (() => { try { return JSON.parse(localStorage.getItem('rp.pins') || '[]'); } catch { return []; } })();
+function savePins() { try { localStorage.setItem('rp.pins', JSON.stringify(pins)); } catch {} }
+function togglePin(id) {
+  pins = pins.includes(id) ? pins.filter((x) => x !== id) : [id, ...pins];
+  savePins();
+  renderLib();
+  toast(pins.includes(id) ? 'PINNED TO TOP' : 'UNPINNED');
+}
+function renderLib() {
+  const pin = (id) => pins.includes(id);
+  const mark = (id) => (pin(id) ? '<span class="pin-mark" aria-label="pinned">📌</span>' : '');
+  const liked = { key: 'liked', html: `<button class="li${pin('liked') ? ' pinned' : ''}" data-liked="1" data-pin="liked"><span class="ph" style="background:linear-gradient(135deg,var(--accent),var(--spec-hi))"></span><span class="txt"><div class="t1">${mark('liked')}♥ Liked Songs</div><div class="t2">Your saved tracks</div></span></button>` };
+  const rows = [liked, ...libItems.map((p) => {
+    const img = p.images?.[0]?.url;
+    const count = p.items?.total ?? p.tracks?.total;
+    return { key: p.id, html: `<button class="li${pin(p.id) ? ' pinned' : ''}" data-uri="${esc(p.uri)}" data-id="${esc(p.id)}" data-pin="${esc(p.id)}" data-name="${esc(p.name)}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="txt"><div class="t1">${mark(p.id)}${esc(p.name)}</div><div class="t2">${count != null ? `${count} tracks · ` : ''}${esc(p.owner?.display_name || '')}</div></span></button>` };
+  })];
+  const pinned = pins.map((id) => rows.find((r) => r.key === id)).filter(Boolean);
+  const rest = rows.filter((r) => !pin(r.key));
+  $('libList').innerHTML = [...pinned, ...rest].map((r) => r.html).join('');
+}
 async function loadLibrary(force = false) {
   const box = $('libList');
   if (!state.loggedIn) { box.innerHTML = '<div class="li-empty">Connect Spotify to see your playlists.</div>'; return; }
@@ -357,23 +380,50 @@ async function loadLibrary(force = false) {
       offset += raw.length;
       if (!raw.length || (!page?.next && !(offset < (page?.total ?? 0)))) break;
     }
-    const rows = [
-      `<button class="li" data-liked="1"><span class="ph" style="background:linear-gradient(135deg,var(--accent),var(--spec-hi))"></span><span class="txt"><div class="t1">♥ Liked Songs</div><div class="t2">Your saved tracks</div></span></button>`,
-      ...items.map((p) => {
-        const img = p.images?.[0]?.url;
-        const count = p.items?.total ?? p.tracks?.total;
-        return `<button class="li" data-uri="${esc(p.uri)}" data-id="${esc(p.id)}" data-name="${esc(p.name)}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="txt"><div class="t1">${esc(p.name)}</div><div class="t2">${count != null ? `${count} tracks · ` : ''}${esc(p.owner?.display_name || '')}</div></span></button>`;
-      }),
-    ];
-    box.innerHTML = rows.join('');
+    libItems = items;
+    renderLib();
     libLoaded = true;
   } catch (e) {
     box.innerHTML = `<div class="li-empty">${esc(e.message)}</div>`;
   }
 }
+// Press and hold a playlist for its menu (pin / unpin).
+let holdTimer = null, holdXY = null, holdFired = false;
+function rowMenu(row) {
+  const id = row.dataset.pin;
+  if (!id) return;
+  holdFired = true;
+  if (navigator.vibrate) try { navigator.vibrate(15); } catch {}
+  const r = row.getBoundingClientRect();
+  const name = row.dataset.liked ? '♥ Liked Songs' : row.dataset.name;
+  popup([
+    [pins.includes(id) ? 'Unpin from top' : 'Pin to top', () => togglePin(id)],
+    ['Open', () => row.click()],
+  ], r.left + 24, r.bottom - 6, name);
+}
+$('libList').addEventListener('pointerdown', (ev) => {
+  const row = ev.target.closest('.li');
+  if (!row) return;
+  holdFired = false;
+  holdXY = [ev.clientX, ev.clientY];
+  clearTimeout(holdTimer);
+  holdTimer = setTimeout(() => rowMenu(row), 500);
+});
+$('libList').addEventListener('pointermove', (ev) => {
+  if (holdXY && Math.hypot(ev.clientX - holdXY[0], ev.clientY - holdXY[1]) > 10) clearTimeout(holdTimer);
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach((e) => $('libList').addEventListener(e, () => clearTimeout(holdTimer)));
+$('libList').addEventListener('contextmenu', (ev) => {
+  const row = ev.target.closest('.li');
+  if (!row) return;
+  ev.preventDefault();
+  clearTimeout(holdTimer);
+  if (!holdFired) rowMenu(row);
+});
 $('libList').addEventListener('click', (ev) => {
   const row = ev.target.closest('.li');
   if (!row) return;
+  if (holdFired) { holdFired = false; ev.preventDefault(); ev.stopPropagation(); return; }
   document.querySelectorAll('#libList .li').forEach((r) => r.classList.toggle('sel', r === row));
   openTracks(row.dataset.liked
     ? { liked: true, name: '♥ Liked Songs' }
@@ -777,14 +827,18 @@ function showMenu(btn) {
   closeMenu();
   openMenu = name;
   btn.classList.add('open');
+  const r = btn.getBoundingClientRect();
+  popup(MENUS[name](), r.left, r.bottom);
+}
+function popup(items, x, y, title) {
   const dd = $('dropdown');
-  const items = MENUS[name]();
-  dd.innerHTML = items.map((it, i) => it === '-' ? '<div class="dd-sep"></div>'
+  dd.innerHTML = (title ? `<div class="dd-title">${esc(title)}</div>` : '') + items.map((it, i) => it === '-' ? '<div class="dd-sep"></div>'
     : `<button class="dd-item${it[3] ? ' on' : ''}" data-i="${i}"><span>${esc(it[0])}</span><span class="k">${esc(it[2] || '')}</span></button>`).join('');
-  const r = btn.getBoundingClientRect(), w = $('window').getBoundingClientRect();
-  dd.style.left = `${Math.min(r.left - w.left, w.width - 206)}px`;
-  dd.style.top = `${r.bottom - w.top}px`;
+  const w = $('window').getBoundingClientRect();
+  dd.style.left = `${Math.max(0, Math.min(x - w.left, w.width - 206))}px`;
+  dd.style.top = `${y - w.top}px`;
   dd.hidden = false;
+  if (!openMenu) openMenu = 'popup';
   dd.onclick = (ev) => {
     const b = ev.target.closest('.dd-item');
     if (!b) return;

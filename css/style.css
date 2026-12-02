@@ -785,3 +785,9 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 .cd.full { mask: none; -webkit-mask: none; border-radius: 0; }
 .cd.full .cd-spin { border-radius: 0; }
 .cd.full .cd-print { mask: none; -webkit-mask: none; opacity: 1; border-radius: 0; background-size: contain; background-repeat: no-repeat; }
+
+/* v12: pinned playlists + hold menu */
+#libList .li { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.li.pinned { box-shadow: inset 3px 0 0 var(--accent); }
+.pin-mark { font-size: 11px; margin-right: 4px; }
+.dd-title { padding: 6px 10px 5px; font: bold 11px Tahoma, Verdana, sans-serif; color: var(--ink-soft); border-bottom: 1px solid var(--edge); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
