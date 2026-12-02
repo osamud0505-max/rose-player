@@ -55,5 +55,5 @@ export const api = {
   myPlaylists: (offset = 0) => call('GET', '/me/playlists', { query: { limit: 50, offset } }),
   likedTracks: (offset = 0) => call('GET', '/me/tracks', { query: { limit: 50, offset } }),
   // Development Mode only lists songs for playlists you own or collaborate on.
-  playlistItems: (id, offset = 0) => call('GET', `/playlists/${encodeURIComponent(id)}/items`, { query: { limit: 50, offset, additional_types: 'track' } }),
+  playlistItems: (id, offset = 0) => call('GET', `/playlists/${encodeURIComponent(id)}/items`, { query: { limit: 50, offset, additional_types: 'track,episode' } }),
 };

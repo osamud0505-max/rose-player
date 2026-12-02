@@ -1,6 +1,6 @@
 // Rose Player: UI wiring. State flows one way: Spotify -> `state` -> render().
 import * as auth from './auth.js';
-import { api, ApiError } from './api.js?v=4';
+import { api, ApiError } from './api.js?v=5';
 import { THEMES, applyTheme, savedTheme } from './themes.js?v=5';
 import { createVisualizer } from './visualizer.js?v=5';
 import { DISCS, cdMarkup, savedDisc, saveDisc, setCustomArt } from './discs.js?v=8';
@@ -46,7 +46,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B13';
+const BUILD = 'B14';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -383,15 +383,15 @@ async function openTracks(src) {
       diag.pages.push(raw.length); diag.next = !!page?.next;
       for (const x of raw) {
         const t = x?.item && typeof x.item === 'object' ? x.item : (x?.track && typeof x.track === 'object' ? x.track : null);
-        if (!t) diag.empty++; else if (t.type === 'episode') diag.episodes++; else if (!t.uri) diag.nouri++;
+        if (!t) diag.empty++; else if (t.type === 'episode') diag.episodes++; else if (!t.uri) diag.nouri++; else if (t.type && t.type !== 'track') diag.other = (diag.other || 0) + 1;
       }
       const got = raw
         .map((x) => [x?.item && typeof x.item === 'object' ? x.item : x?.track, x?.added_at || x?.added || ''])  // `item` after Spotify's 2026 rename; `track` may now be a boolean
-        .filter(([t]) => t && typeof t === 'object' && t.uri && t.type !== 'episode')
+        .filter(([t]) => t && typeof t === 'object' && t.uri)
         .map(([t, added]) => ({
           uri: t.uri,
           name: t.name,
-          artists: (t.artists || []).map((a) => a.name).join(', '),
+          artists: (t.artists || []).map((a) => a.name).join(', ') || t.show?.name || '',
           ms: t.duration_ms,
           local: !!t.is_local,
           added,
@@ -419,7 +419,7 @@ function diagLine() {
   const d = view?.diag;
   if (!d || view.total == null) return '';
   return `<div class="tv-diag">LOADED ${view.tracks.length} OF ${view.total} · PAGES ${d.pages.join('+')}` +
-    `${d.empty ? ` · ${d.empty} BLANK` : ''}${d.episodes ? ` · ${d.episodes} PODCAST` : ''}${d.nouri ? ` · ${d.nouri} NO-ID` : ''} · ${BUILD}</div>`;
+    `${d.empty ? ` · ${d.empty} BLANK` : ''}${d.episodes ? ` · ${d.episodes} PODCAST` : ''}${d.nouri ? ` · ${d.nouri} NO-ID` : ''}${d.other ? ` · ${d.other} OTHER` : ''} · ${BUILD}</div>`;
 }
 let sortNewest = (() => { try { return localStorage.getItem('rp.sort') !== 'order'; } catch { return true; } })();
 function renderTracks() {
