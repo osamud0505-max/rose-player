@@ -355,3 +355,37 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 @media (prefers-reduced-motion: reduce) {
   .disc, .marquee-track.scroll { animation: none; }
 }
+
+/* ---------- playlist song list ---------- */
+.trackview[hidden] { display: none; }
+.tv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.tv-head .pill-btn.icon { width: 38px; font-size: 13px; flex: none; }
+.tv-head #btnPlayAll { flex: none; }
+.tv-title { flex: 1; min-width: 0; }
+.tv-title .t1 { font-weight: 700; font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-title .t2 { font: 10px "Silkscreen", monospace; color: var(--ink-soft); }
+.listbox.tracks { height: 216px; }
+.tr { display: grid; grid-template-columns: 2.2em 1fr auto; align-items: center; gap: 8px; width: 100%; padding: 7px 12px 7px 6px; border: 0; background: none; text-align: left; color: var(--list-fg); }
+.tr .n { font-family: "VT323", monospace; font-size: 18px; text-align: right; opacity: .7; }
+.tr .txt { min-width: 0; }
+.tr .t1 { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr .t2 { font-size: 11px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr .d { font-family: "VT323", monospace; font-size: 17px; opacity: .8; }
+.tr:active, .tr.sel { background: var(--list-sel); }
+.tr.now .n { opacity: 1; color: var(--spec-hi); }
+.tr.now .t1 { font-weight: 700; }
+.tr.dim { opacity: .45; }
+
+/* lists stretch to fill the drawer instead of fixed heights */
+.drawer-body { display: flex; flex-direction: column; }
+.pane.active { display: flex; flex-direction: column; flex: 1; }
+#pane-disc.active { justify-content: center; }
+.listbox, .listbox.tracks, .listbox.short { flex: 1; height: auto; min-height: 190px; max-height: 62vh; }
+.trackview { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#libList[hidden] { display: none; }
+.shell { height: 100dvh; min-height: 0; }
+.deck { flex: none; }
+.drawer { min-height: 0; }
+.drawer-body, .pane.active { min-height: 0; }
+.listbox, .listbox.tracks, .listbox.short { min-height: 0; max-height: none; }
+@media (max-height: 640px) { .shell { height: auto; } .listbox, .listbox.tracks, .listbox.short { min-height: 240px; } }

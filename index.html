@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=VT323&family=Silkscreen&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -103,6 +103,17 @@
 
         <div class="pane" id="pane-lib">
           <div class="listbox" id="libList" role="listbox" aria-label="Playlists"></div>
+          <div class="trackview" id="trackView" hidden>
+            <div class="tv-head">
+              <button class="pill-btn icon" id="btnBack" aria-label="Back to playlists">&#9664;</button>
+              <div class="tv-title">
+                <div class="t1" id="tvName"></div>
+                <div class="t2" id="tvSub"></div>
+              </div>
+              <button class="pill-btn" id="btnPlayAll">&#9654; ALL</button>
+            </div>
+            <div class="listbox tracks" id="trackList" role="listbox" aria-label="Songs"></div>
+          </div>
         </div>
 
         <div class="pane" id="pane-dev">
@@ -163,6 +174,6 @@
     };
   </script>
   <script src="https://sdk.scdn.co/spotify-player.js" async></script>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=2"></script>
 </body>
 </html>

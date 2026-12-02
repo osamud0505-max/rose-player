@@ -1,6 +1,6 @@
 // Rose Player: UI wiring. State flows one way: Spotify -> `state` -> render().
 import * as auth from './auth.js';
-import { api, ApiError } from './api.js';
+import { api, ApiError } from './api.js?v=2';
 import { THEMES, applyTheme, savedTheme } from './themes.js';
 import { createVisualizer } from './visualizer.js';
 
@@ -98,6 +98,7 @@ function render() {
     updateMediaSession();
   }
   viz.setPlaying(state.isPlaying);
+  markNowPlaying();
   tick();
 }
 
@@ -320,7 +321,7 @@ async function loadLibrary(force = false) {
       ...items.map((p) => {
         const img = p.images?.[0]?.url;
         const count = p.items?.total ?? p.tracks?.total;
-        return `<button class="li" data-uri="${esc(p.uri)}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="txt"><div class="t1">${esc(p.name)}</div><div class="t2">${count != null ? `${count} tracks · ` : ''}${esc(p.owner?.display_name || '')}</div></span></button>`;
+        return `<button class="li" data-uri="${esc(p.uri)}" data-id="${esc(p.id)}" data-name="${esc(p.name)}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="txt"><div class="t1">${esc(p.name)}</div><div class="t2">${count != null ? `${count} tracks · ` : ''}${esc(p.owner?.display_name || '')}</div></span></button>`;
       }),
     ];
     box.innerHTML = rows.join('');
@@ -333,18 +334,96 @@ $('libList').addEventListener('click', (ev) => {
   const row = ev.target.closest('.li');
   if (!row) return;
   document.querySelectorAll('#libList .li').forEach((r) => r.classList.toggle('sel', r === row));
-  if (row.dataset.uri) {
-    run(() => api.play({ context_uri: row.dataset.uri }), { pollAfter: 700 });
-  } else if (row.dataset.liked) {
-    run(async () => {
-      const page = await api.likedTracks();
-      const uris = (page?.items || []).map((x) => x.track?.uri).filter(Boolean);
-      if (!uris.length) { toast('No liked songs yet.'); return; }
-      await api.play({ uris });
-    }, { pollAfter: 700 });
-  }
-  showPane('pane-disc');
+  openTracks(row.dataset.liked
+    ? { liked: true, name: '♥ Liked Songs' }
+    : { id: row.dataset.id, uri: row.dataset.uri, name: row.dataset.name });
 });
+
+// ---- songs inside a playlist (or Liked Songs)
+let view = null;      // { liked, id, uri, name, tracks: [{uri,name,artists,ms}], token }
+function showTrackView(on) {
+  $('libList').hidden = on;
+  $('trackView').hidden = !on;
+}
+$('btnBack').addEventListener('click', () => { view = null; showTrackView(false); });
+
+async function openTracks(src) {
+  const token = Symbol('view');
+  view = { ...src, tracks: [], token };
+  showTrackView(true);
+  $('tvName').textContent = src.name;
+  $('tvSub').textContent = 'LOADING…';
+  $('trackList').innerHTML = '<div class="li-empty">Loading songs…</div>';
+  try {
+    for (let offset = 0; offset < 2000; offset += 50) {
+      const page = src.liked ? await api.likedTracks(offset) : await api.playlistItems(src.id, offset);
+      if (view?.token !== token) return;                 // user went back or opened another
+      const got = (page?.items || [])
+        .map((x) => x.item || x.track)                      // `item` after Spotify's 2026 rename
+        .filter((t) => t && t.uri && t.type !== 'episode')
+        .map((t) => ({
+          uri: t.uri,
+          name: t.name,
+          artists: (t.artists || []).map((a) => a.name).join(', '),
+          ms: t.duration_ms,
+          local: !!t.is_local,
+        }));
+      view.tracks.push(...got);
+      renderTracks();
+      if (!page?.next) break;
+    }
+    $('tvSub').textContent = `${view.tracks.length} SONGS`;
+    if (!view.tracks.length) $('trackList').innerHTML = '<div class="li-empty">This playlist is empty.</div>';
+  } catch (e) {
+    if (view?.token !== token) return;
+    $('tvSub').textContent = '';
+    $('trackList').innerHTML = e.status === 403 || e.status === 404
+      ? '<div class="li-empty">Spotify only lets personal apps list songs in playlists you made or collaborate on. You can still tap ▶ ALL to play this one.</div>'
+      : `<div class="li-empty">${esc(e.message)}</div>`;
+  }
+}
+
+function renderTracks() {
+  if (!view) return;
+  const nowUri = state.track?.uri;
+  $('trackList').innerHTML = view.tracks.map((t, i) =>
+    `<button class="tr${t.uri === nowUri ? ' now' : ''}${t.local ? ' dim' : ''}" data-i="${i}">` +
+    `<span class="n">${t.uri === nowUri && state.isPlaying ? '♪' : i + 1}</span>` +
+    `<span class="txt"><div class="t1">${esc(t.name)}</div><div class="t2">${esc(t.artists)}</div></span>` +
+    `<span class="d">${fmt(t.ms)}</span></button>`).join('');
+}
+function markNowPlaying() {
+  if (!view || $('trackView').hidden) return;
+  const nowUri = state.track?.uri;
+  $('trackList').querySelectorAll('.tr').forEach((el) => {
+    const t = view.tracks[el.dataset.i];
+    const now = t?.uri === nowUri;
+    el.classList.toggle('now', now);
+    el.querySelector('.n').textContent = now && state.isPlaying ? '♪' : Number(el.dataset.i) + 1;
+  });
+}
+
+function playFromView(index) {
+  if (!view) return;
+  const t = view.tracks[index];
+  if (t?.local) { toast('Local files can’t be played from here.'); return; }
+  if (view.liked) {
+    // Liked Songs has no playable context for apps, so queue a window of songs from the tapped one.
+    const uris = view.tracks.slice(index ?? 0).filter((x) => !x.local).slice(0, 100).map((x) => x.uri);
+    if (!uris.length) { toast('No liked songs yet.'); return; }
+    run(() => api.play({ uris }), { pollAfter: 700 });
+  } else {
+    const body = { context_uri: view.uri };
+    if (t) body.offset = { uri: t.uri };
+    run(() => api.play(body), { pollAfter: 700 });
+  }
+}
+$('trackList').addEventListener('click', (ev) => {
+  const row = ev.target.closest('.tr');
+  if (!row) return;
+  playFromView(Number(row.dataset.i));
+});
+$('btnPlayAll').addEventListener('click', () => playFromView(null));
 
 async function loadDevices() {
   const box = $('devList');
