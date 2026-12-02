@@ -45,6 +45,11 @@ const PICS = [
   { id: 'bronzeleopard', name: 'Bronze Leopard' },
   { id: 'sequinstar', name: 'Sequin Star' },
   { id: 'pinksequins', name: 'Pink Sequins' },
+  { id: 'plumleopard', name: 'Plum Leopard' },
+  { id: 'glossycherry', name: 'Glossy Cherry' },
+  { id: 'neonstars', name: 'Neon Stars' },
+  { id: 'glitterdaisy', name: 'Glitter Daisies' },
+  { id: 'rhinestonebow', name: 'Rhinestone Bows' },
 ];
 export const DISCS = [
   ...PICS,
