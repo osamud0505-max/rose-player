@@ -51,7 +51,7 @@ const PICS = [
   { id: 'glitterdaisy', name: 'Glitter Daisies' },
   { id: 'rhinestonebow', name: 'Rhinestone Bows' },
   // a photo of a whole disc: shown as-is (cracks see-through), no print ring or extra lighting
-  { id: 'brokendisc', name: 'Shattered', full: true, ext: 'webp' },
+  { id: 'brokendisc', name: 'Shattered', full: true, ext: 'webp?v=2' },
 ];
 export const DISCS = [
   ...PICS,
