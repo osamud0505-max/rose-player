@@ -49,7 +49,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B20';
+const BUILD = 'B21';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -603,7 +603,7 @@ let coverFor = '';
 let coverFrames = [];       // URLs of the disc turned a little further in each frame
 let coverFrame = 0;
 const FRAMES = 16;   // 22.5 degrees per step
-let spinNote = (() => { try { return localStorage.getItem('rp.spinNote') !== 'off'; } catch { return true; } })();
+let spinNote = (() => { try { return localStorage.getItem('rp.spinNote2') === 'on'; } catch { return false; } })();
 // Android's media notification ignores some image URLs (and the Spotify SDK can overwrite our
 // metadata), so serve the generated covers from real same-site URLs via the service worker,
 // and re-apply our metadata whenever it's been replaced.
@@ -657,7 +657,7 @@ setInterval(() => {
 }, 200);           // 16 steps x 200 ms = one even turn every 3.2 s
 function setSpinNote(on) {
   spinNote = on;
-  try { localStorage.setItem('rp.spinNote', on ? 'on' : 'off'); } catch { /* ignore */ }
+  try { localStorage.setItem('rp.spinNote2', on ? 'on' : 'off'); } catch { /* ignore */ }
   updateMediaSession();
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
