@@ -50,6 +50,8 @@ const PICS = [
   { id: 'neonstars', name: 'Neon Stars' },
   { id: 'glitterdaisy', name: 'Glitter Daisies' },
   { id: 'rhinestonebow', name: 'Rhinestone Bows' },
+  // a photo of a whole disc: shown as-is (cracks see-through), no print ring or extra lighting
+  { id: 'brokendisc', name: 'Shattered', full: true, ext: 'webp' },
 ];
 export const DISCS = [
   ...PICS,
@@ -62,7 +64,7 @@ const ADD_ART = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://w
 export function discArt(id, size = 640) {
   const d = DISCS.find((x) => x.id === id) || DISCS[0];
   if (d.custom) return customArt() || ADD_ART;
-  return `assets/discs/${d.id}${size <= 256 ? '-sm' : ''}.jpg`;
+  return `assets/discs/${d.id}${size <= 256 ? '-sm' : ''}.${d.ext || 'jpg'}`;
 }
 
 export function savedDisc() { try { const v = localStorage.getItem(KEY); return DISCS.some((d) => d.id === v) ? v : DISCS[0].id; } catch { return DISCS[0].id; } }
@@ -148,6 +150,8 @@ function lightArt(size) {
 /** Markup for one CD. The print spins underneath; the light stays still, like a real disc under a lamp. */
 export function cdMarkup(id, size) {
   const art = discArt(id, size);
+  const d = DISCS.find((x) => x.id === id);
+  if (d?.full) return `<div class="cd full"><div class="cd-spin"><div class="cd-print" style="background-image:url('${art}')"></div></div></div>`;
   const light = lightArt(size <= 256 ? 320 : 720);
   return `<div class="cd"><div class="cd-spin"><div class="cd-print" style="background-image:url('${art}')"></div></div><div class="cd-light" style="background-image:url('${light}')"></div></div>`;
 }
@@ -173,6 +177,11 @@ export async function discCover(id, S = 512, angle = 0) {
   // shadow
   g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = S * 0.04; g.shadowOffsetY = S * 0.012;
   g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.restore();
+  const full = DISCS.find((x) => x.id === id)?.full;
+  if (full) {
+    g.save(); g.translate(c, c); g.rotate(angle); g.drawImage(img, -R, -R, R * 2, R * 2); g.restore();
+    return cv.toDataURL('image/png');
+  }
   // printed ring
   g.save();
   g.beginPath(); g.arc(c, c, R * R_EDGE, 0, Math.PI * 2); g.arc(c, c, R * R_PRINT, 0, Math.PI * 2, true); g.clip('evenodd');
