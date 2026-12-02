@@ -645,3 +645,60 @@ svg { width: 1em; height: 1em; fill: currentColor; }
   background: linear-gradient(170deg, color-mix(in srgb, var(--shell-lo) 55%, var(--edge)) 0%, var(--shell-lo) 45%, color-mix(in srgb, var(--shell-hi) 85%, var(--shell)) 100%);
   box-shadow: inset 0 1px 2px rgba(0,0,0,.3), 0 1px 0 rgba(255,255,255,.75);
 }
+
+/* ================= deck layout (v10): side notch beside the LCD, pills beside the seek bar,
+   volume plate beside the transport strip ================= */
+.deck-top { display: flex; gap: 6px; align-items: stretch; }
+.deck-top .lcd { flex: 1; min-width: 0; }
+.side {
+  display: flex; flex-direction: column; align-items: center; justify-content: space-around;
+  gap: 4px; margin: 0; padding: 6px 5px;
+  border-radius: 14px;
+}
+.side-row { display: flex; align-items: center; gap: 4px; }
+.pill.drop { width: 44px; min-width: 0; height: 18px; padding: 0; border-radius: 9px; }
+.pill.drop svg { width: 14px; height: 14px; }
+.side .mini { width: 30px; height: 30px; }
+.side .mini svg { width: 14px; height: 14px; }
+
+.seek-row { display: flex; align-items: center; gap: 8px; margin: 8px 2px 0; }
+.seek-row .slider { flex: 1; min-width: 0; }
+.seek-row .pills .pill { height: 24px; min-width: 34px; padding: 0 7px; font-size: 11px; }
+.time-row[hidden] { display: none; }
+
+.controls { display: flex; align-items: stretch; gap: 6px; margin-top: 7px; }
+.tray { flex: none; padding: 5px 7px 6px; }
+.tbtn { width: 44px; height: 44px; }
+.tbtn:first-child, .tbtn:last-child { width: 37px; height: 37px; }
+.tbtn svg { width: 16px; height: 16px; }
+.vol-plate {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center; gap: 0;
+  padding: 3px 8px 3px 6px;
+  border-radius: 24px 14px 14px 8px;
+  background: linear-gradient(180deg, var(--shell-hi) 0%, var(--shell) 50%, var(--shell-lo) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), inset 0 -2px 2px rgba(0,0,0,.12),
+    0 2px 0 color-mix(in srgb, var(--edge) 75%, transparent), 0 3px 4px rgba(0,0,0,.25);
+}
+.vol-plate .vol { gap: 4px; flex: none; }
+.vol-plate .mini { width: 28px; height: 28px; flex: none; }
+.vol-plate .mini svg { width: 13px; height: 13px; }
+.vol-plate .vol-track { height: 30px; }
+.vol-plate .vol-slider::-webkit-slider-thumb { width: 26px; }
+.plate-lbl { align-self: flex-end; font: 8px/1 "Silkscreen", monospace; letter-spacing: .12em; color: var(--ink-soft); text-shadow: 0 1px 0 var(--emboss); margin-top: -2px; }
+
+.deck-top .lcd { margin: 4px 2px 0 4px; padding: 7px 7px 5px; }
+.deck-top .lcd-top { gap: 6px; }
+.deck-top .lcd-ghost, .deck-top .lcd-time { font-size: 31px; }
+.deck-top .lcd-spec { width: 74px; height: 42px; }
+.deck-top .lcd-chip, .deck-top .lcd-lbl { flex: none; }
+.deck-top .lcd-lbl { font-size: 7px; }
+.deck-top .marquee-track { font-size: 17px; }
+.vol-plate .vol-dots { height: 6px; top: 4px; -webkit-mask: radial-gradient(circle closest-side, #000 85%, transparent) 0.00% 50% / 2.5px 2.5px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 11.11% 50% / 2.8px 2.8px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 22.22% 50% / 3.1px 3.1px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 33.33% 50% / 3.3px 3.3px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 44.44% 50% / 3.6px 3.6px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 55.56% 50% / 3.9px 3.9px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 66.67% 50% / 4.2px 4.2px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 77.78% 50% / 4.4px 4.4px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 88.89% 50% / 4.7px 4.7px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 100.00% 50% / 5.0px 5.0px no-repeat; mask: radial-gradient(circle closest-side, #000 85%, transparent) 0.00% 50% / 2.5px 2.5px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 11.11% 50% / 2.8px 2.8px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 22.22% 50% / 3.1px 3.1px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 33.33% 50% / 3.3px 3.3px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 44.44% 50% / 3.6px 3.6px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 55.56% 50% / 3.9px 3.9px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 66.67% 50% / 4.2px 4.2px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 77.78% 50% / 4.4px 4.4px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 88.89% 50% / 4.7px 4.7px no-repeat, radial-gradient(circle closest-side, #000 85%, transparent) 100.00% 50% / 5.0px 5.0px no-repeat; }
+.deck-top .lcd-row { overflow: hidden; }
+@media (max-width: 380px) {
+  .deck-top .lcd-ghost, .deck-top .lcd-time { font-size: 26px; }
+  .deck-top .lcd-spec { width: 58px; }
+  .deck-top .lcd-chip, .deck-top .lcd-flag { font-size: 8px; }
+  .tbtn { width: 40px; height: 40px; } .tbtn:first-child, .tbtn:last-child { width: 34px; height: 34px; }
+}

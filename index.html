@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Archivo+Black&family=Silkscreen&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -56,6 +56,7 @@
 
       <!-- main deck -->
       <section class="deck" aria-label="Player">
+        <div class="deck-top">
         <div class="lcd" id="lcd">
           <div class="lcd-top">
             <div class="lcd-left">
@@ -79,10 +80,21 @@
             <div class="marquee-track" id="marquee"><span>ROSE PLAYER</span></div>
           </div>
         </div>
+          <div class="side" aria-label="Modes">
+            <button class="pill drop" id="btnDrop" aria-label="Show or hide lower panel"><svg viewBox="0 0 24 24"><path d="M6 9h12l-6 7z"/></svg></button>
+            <span class="side-row"><button class="mini" id="btnRepeat" aria-label="Repeat" aria-pressed="false"><svg><use href="#i-repeat"/></svg></button><span class="led" id="ledRpt"></span></span>
+            <span class="side-row"><button class="mini" id="btnShuffle" aria-label="Shuffle" aria-pressed="false"><svg><use href="#i-shuffle"/></svg></button><span class="led" id="ledShuf"></span></span>
+          </div>
+        </div>
 
         <div class="seek-row">
           <input type="range" class="slider seek" id="seek" min="0" max="1000" value="0" aria-label="Seek">
-          <div class="time-row"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+          <div class="pills">
+            <button class="pill" id="btnEject" aria-label="Devices"><svg><use href="#i-eject"/></svg></button>
+            <button class="pill" id="btnPL" aria-label="Playlists">PL</button>
+            <button class="pill" id="btnCD" aria-label="Disc">CD</button>
+          </div>
+          <div class="time-row" hidden><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
         </div>
 
         <div class="controls">
@@ -93,20 +105,12 @@
             <button class="tbtn" id="btnStop" aria-label="Stop"><svg><use href="#i-stop"/></svg></button>
             <button class="tbtn" id="btnNext" aria-label="Next"><svg><use href="#i-next"/></svg></button>
           </div>
-          <div class="side">
-            <button class="mini" id="btnRepeat" aria-label="Repeat" aria-pressed="false"><svg><use href="#i-repeat"/></svg></button><span class="led" id="ledRpt"></span>
-            <button class="mini" id="btnShuffle" aria-label="Shuffle" aria-pressed="false"><svg><use href="#i-shuffle"/></svg></button><span class="led" id="ledShuf"></span>
-          </div>
-        </div>
-
-        <div class="lower-row">
-          <div class="vol">
-            <button class="mini" id="btnMute" aria-label="Mute"><svg><use href="#i-vol"/></svg></button>
-            <div class="vol-track"><i class="vol-dots" aria-hidden="true"></i><input type="range" class="slider vol-slider" id="volume" min="0" max="100" value="60" aria-label="Volume"></div>
-          </div>
-          <div class="pills">
-            <button class="pill" id="btnEject" aria-label="Devices"><svg><use href="#i-eject"/></svg></button>
-            <button class="pill" id="btnPL" aria-label="Playlists">PL</button>
+          <div class="vol-plate">
+            <div class="vol">
+              <button class="mini" id="btnMute" aria-label="Mute"><svg><use href="#i-vol"/></svg></button>
+              <div class="vol-track"><i class="vol-dots" aria-hidden="true"></i><input type="range" class="slider vol-slider" id="volume" min="0" max="100" value="60" aria-label="Volume"></div>
+            </div>
+            <span class="plate-lbl">VOLUME</span>
           </div>
         </div>
       </section>
@@ -215,6 +219,6 @@
     };
   </script>
   <script src="https://sdk.scdn.co/spotify-player.js" async></script>
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>

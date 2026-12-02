@@ -510,6 +510,8 @@ $('btnFull').addEventListener('click', () => {
 });
 $('btnEject').addEventListener('click', () => showPane('pane-dev'));
 $('btnPL').addEventListener('click', () => showPane('pane-lib'));
+$('btnCD').addEventListener('click', () => showPane('pane-disc'));
+$('btnDrop').addEventListener('click', () => $('window').classList.toggle('shaded'));
 let volBeforeMute = null;
 $('btnMute').addEventListener('click', () => {
   const v = $('volume');
