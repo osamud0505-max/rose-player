@@ -1,7 +1,7 @@
 // A pretend spectrum analyzer. Spotify doesn't let apps read its audio, so this is
 // generated motion: a smoothed random walk per band with a soft "beat" pulse and
 // falling peak caps, shaped like a real music spectrum (more energy in the lows).
-import { cssVar } from './themes.js?v=3';
+import { cssVar } from './themes.js?v=4';
 
 export function createVisualizer(canvas) {
   const ctx = canvas.getContext('2d');

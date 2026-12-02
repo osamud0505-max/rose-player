@@ -1,8 +1,9 @@
 // Rose Player: UI wiring. State flows one way: Spotify -> `state` -> render().
 import * as auth from './auth.js';
-import { api, ApiError } from './api.js?v=3';
-import { THEMES, applyTheme, savedTheme } from './themes.js?v=3';
-import { createVisualizer } from './visualizer.js?v=3';
+import { api, ApiError } from './api.js?v=4';
+import { THEMES, applyTheme, savedTheme } from './themes.js?v=4';
+import { createVisualizer } from './visualizer.js?v=4';
+import { DISCS, cdMarkup, savedDisc, saveDisc, setCustomArt } from './discs.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -96,7 +97,6 @@ function render() {
   $('disc').classList.toggle('spinning', state.isPlaying);
   if (t?.id !== lastTrackId) {
     lastTrackId = t?.id ?? null;
-    $('discArt').style.backgroundImage = t?.art ? `url("${t.art}")` : '';
     viz.seedFrom(t?.id || '');
     updateMediaSession();
   }
@@ -545,6 +545,7 @@ if ('mediaSession' in navigator) {
 // ---------------------------------------------------------------- boot
 async function boot() {
   applyTheme(savedTheme());
+  renderDisc();
   renderSkins();
   if (DEMO) {
     Object.assign(state, {
@@ -646,7 +647,7 @@ document.addEventListener('keydown', (ev) => {
 });
 
 // ---------------------------------------------------------------- instant pressed-in feel + optional click sound
-const PRESSABLE = '.tbtn, .mini, .pill, .tb-btn, .tb-icon, .li, .tr, .menu, .dd-item, .tab';
+const PRESSABLE = '.tbtn, .mini, .pill, .tb-btn, .tb-icon, .li, .tr, .case, .menu, .dd-item, .tab';
 let pressed = null, pressTimer = 0;
 function release() { clearTimeout(pressTimer); pressed?.classList.remove('down'); pressed = null; }
 document.addEventListener('pointerdown', (ev) => {
@@ -655,12 +656,12 @@ document.addEventListener('pointerdown', (ev) => {
   release();
   pressed = el;
   // list rows wait a beat so a scroll doesn't flash them
-  if (el.matches('.li, .tr')) pressTimer = setTimeout(() => el.classList.add('down'), 70);
+  if (el.matches('.li, .tr, .case')) pressTimer = setTimeout(() => el.classList.add('down'), 70);
   else { el.classList.add('down'); clickSound(); }
 }, { passive: true });
 ['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach((t) =>
   document.addEventListener(t, (ev) => {
-    if (t === 'pointerup' && pressed?.matches('.li, .tr') && pressed.contains(ev.target)) clickSound();
+    if (t === 'pointerup' && pressed?.matches('.li, .tr, .case') && pressed.contains(ev.target)) clickSound();
     setTimeout(release, t === 'pointerup' ? 60 : 0);
   }, { passive: true, capture: true }));
 
@@ -682,3 +683,39 @@ function clickSound() {
     o.start(t); o.stop(t + 0.045);
   } catch { /* no audio */ }
 }
+
+// ---------------------------------------------------------------- disc designs
+function renderDisc() { $('disc').innerHTML = cdMarkup(savedDisc(), 512); }
+function renderDiscGrid() {
+  const cur = savedDisc();
+  $('discGrid').innerHTML = DISCS.map((d) =>
+    `<button class="case${d.id === cur ? ' sel' : ''}" data-id="${d.id}" aria-label="${esc(d.name)}">${cdMarkup(d.id, 256)}<span class="name">${esc(d.name)}</span></button>`).join('');
+}
+function showDiscPicker(on) {
+  $('discView').hidden = on;
+  $('discPicker').hidden = !on;
+  if (on) renderDiscGrid();
+}
+$('btnDiscs').addEventListener('click', () => showDiscPicker(true));
+$('btnDiscsDone').addEventListener('click', () => showDiscPicker(false));
+$('discGrid').addEventListener('click', (ev) => {
+  const c = ev.target.closest('.case');
+  if (!c) return;
+  if (c.dataset.id === 'custom') { $('discFile').click(); return; }
+  saveDisc(c.dataset.id);
+  renderDisc();
+  renderDiscGrid();
+});
+$('discFile').addEventListener('change', async () => {
+  const f = $('discFile').files?.[0];
+  $('discFile').value = '';
+  if (!f) return;
+  try {
+    await setCustomArt(f);
+    saveDisc('custom');
+    renderDisc();
+    renderDiscGrid();
+    toast('Printed your picture on a disc ✿');
+  } catch { toast('Couldn’t use that picture. Try a smaller one.'); }
+});
+MENUS.view = ((orig) => () => [...orig(), '-', ['Pick a disc…', () => { showPane('pane-disc'); showDiscPicker(true); }]])(MENUS.view);

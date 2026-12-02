@@ -453,3 +453,96 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 @media (min-width: 700px) { .shell { padding-top: 32px; padding-bottom: 32px; } }
 @media (max-height: 640px) { .shell { height: auto; } .listbox { min-height: 220px; } }
 @media (prefers-reduced-motion: reduce) { .disc, .marquee-track.scroll { animation: none; } }
+
+/* ---------- real-looking CDs ---------- */
+.disc-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.disc-view[hidden] { display: none; }
+.cd-stage { width: min(58vw, 220px, 32dvh); aspect-ratio: 1; filter: drop-shadow(0 4px 6px rgba(40,10,20,.45)); }
+.cd {
+  --hole: 13.5%;
+  position: relative; width: 100%; height: 100%; border-radius: 50%;
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 var(--hole), #000 calc(var(--hole) + .5%));
+  mask: radial-gradient(circle closest-side, transparent 0 var(--hole), #000 calc(var(--hole) + .5%));
+}
+.cd-spin { position: absolute; inset: 0; border-radius: 50%; will-change: transform; }
+.cd-stage.spinning .cd-spin { animation: spin 2.4s linear infinite; }
+/* bare polycarbonate + data side showing through at the rim */
+.cd-base {
+  position: absolute; inset: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, transparent 0 35%, rgba(205,210,220,.9) 35.5% 97.6%, rgba(255,255,255,.55) 98.4% 100%),
+    conic-gradient(from 0deg, #d9dbe2, #f4f5f8, #c8ccd6, #eef0f4, #d0d4dc, #f6f6f9, #d9dbe2);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 34.8%, #000 35.2%);
+  mask: radial-gradient(circle closest-side, transparent 0 34.8%, #000 35.2%);
+}
+.cd.clear .cd-base {
+  background:
+    radial-gradient(circle closest-side, transparent 0 35%, rgba(255,255,255,.1) 35.5% 97.6%, rgba(255,255,255,.5) 98.4% 100%);
+}
+/* printed label: an annulus from the clear hub to just inside the rim */
+.cd-print {
+  position: absolute; inset: 0; border-radius: 50%;
+  background-size: cover; background-position: center;
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 35.5%, #000 36% 97.2%, transparent 97.6%);
+  mask: radial-gradient(circle closest-side, transparent 0 35.5%, #000 36% 97.2%, transparent 97.6%);
+}
+.cd-grooves {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: repeating-radial-gradient(circle closest-side, rgba(255,255,255,0) 0 1.4%, rgba(255,255,255,.05) 1.5%, rgba(0,0,0,.035) 1.7%, rgba(255,255,255,0) 1.8%);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 36%, #000 36.5%);
+  mask: radial-gradient(circle closest-side, transparent 0 36%, #000 36.5%);
+}
+/* clear center: hole lip, stacking ring, molded rings, mirror band */
+.cd-hub {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle closest-side,
+    transparent 0 13.5%,
+    rgba(255,255,255,.55) 13.5% 14.2%,
+    rgba(255,255,255,.05) 14.2% 19%,
+    rgba(0,0,0,.25) 19% 19.5%,
+    rgba(255,255,255,.38) 19.5% 20.2%,
+    rgba(255,255,255,.04) 20.2% 25.6%,
+    rgba(255,255,255,.3) 25.6% 26.4%,
+    rgba(0,0,0,.18) 26.4% 27%,
+    rgba(255,255,255,.08) 27% 33%,
+    rgba(225,228,236,.7) 33% 34.2%,
+    rgba(120,125,140,.55) 34.2% 34.8%,
+    rgba(255,255,255,.4) 34.8% 35.8%,
+    transparent 35.8%);
+}
+/* light: fixed rainbow + glare, does not spin */
+.cd-sheen {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background:
+    conic-gradient(from 200deg at 50% 50%,
+      transparent 0deg, rgba(255,120,200,.32) 14deg, rgba(140,200,255,.32) 28deg, rgba(160,255,200,.28) 40deg, rgba(255,250,150,.26) 52deg, transparent 72deg,
+      transparent 180deg, rgba(255,120,200,.26) 194deg, rgba(140,200,255,.26) 208deg, rgba(255,250,150,.2) 222deg, transparent 240deg),
+    linear-gradient(140deg, rgba(255,255,255,.45) 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 70%, rgba(255,255,255,.18) 100%);
+  mix-blend-mode: screen;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.45), inset 0 0 0 2px rgba(0,0,0,.1);
+}
+
+/* picker: discs in clear jewel cases on black, like a collection */
+.case-grid {
+  background: #0d0b0c; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 10px; align-content: start;
+}
+.case {
+  position: relative; aspect-ratio: 1; padding: 0; border-radius: 4px;
+  border: 1px solid rgba(255,255,255,.45);
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.04) 35%, rgba(255,255,255,.02) 65%, rgba(255,255,255,.14) 100%);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.06), inset 0 0 0 3px rgba(255,255,255,.18);
+}
+.case::before { /* hinge */
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 9%;
+  border-right: 1px solid rgba(255,255,255,.35);
+  background: linear-gradient(90deg, rgba(255,255,255,.25), rgba(255,255,255,.05));
+}
+.case::after { /* clip tab */
+  content: ""; position: absolute; left: 9%; top: 42%; width: 4%; height: 16%;
+  border: 1px solid rgba(255,255,255,.45); border-left: 0; border-radius: 0 2px 2px 0;
+}
+.case .cd { position: absolute; left: 13%; top: 6%; width: 84%; height: 84%; filter: none; }
+.case.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
+.case .name { position: absolute; left: 0; right: 0; bottom: -1px; font: 8px "Silkscreen", monospace; color: rgba(255,255,255,.75); text-align: center; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.case.down { transform: scale(.96); }
