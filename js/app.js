@@ -3,7 +3,7 @@ import * as auth from './auth.js';
 import { api, ApiError } from './api.js?v=5';
 import { THEMES, applyTheme, savedTheme } from './themes.js?v=5';
 import { createVisualizer } from './visualizer.js?v=5';
-import { DISCS, cdMarkup, savedDisc, saveDisc, setCustomArt } from './discs.js?v=8';
+import { DISCS, cdMarkup, discCover, savedDisc, saveDisc, setCustomArt } from './discs.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -23,9 +23,9 @@ const state = {
 let sdkPlayer = null;
 let sdkDeviceId = null;
 let sdkFailed = false;
-// Where music plays: 'app' = the Spotify app (default; Rose Player is the remote),
-// 'browser' = inside Rose Player via the Web Playback SDK.
-let outputMode = (() => { try { return localStorage.getItem('rp.output') || 'app'; } catch { return 'app'; } })();
+// Where music plays: 'browser' = inside Rose Player via the Web Playback SDK (default; osamu wants
+// Rose Player's own notification), 'app' = the Spotify app with Rose Player as the remote.
+let outputMode = (() => { try { return localStorage.getItem('rp.output') || 'browser'; } catch { return 'browser'; } })();
 let showRemaining = false;
 let seeking = false;
 let pollTimer = 0;
@@ -49,7 +49,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B15';
+const BUILD = 'B16';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -103,8 +103,8 @@ function render() {
   if (t?.id !== lastTrackId) {
     lastTrackId = t?.id ?? null;
     viz.seedFrom(t?.id || '');
-    updateMediaSession();
   }
+  updateMediaSession();
   viz.setPlaying(state.isPlaying);
   markNowPlaying();
   tick();
@@ -217,6 +217,7 @@ document.addEventListener('pointerdown', () => {
 
 // ---------------------------------------------------------------- commands
 /** The device to wake up when nothing is active: the phone's Spotify app first, unless the person chose in-browser. */
+const localId = () => (outputMode === 'browser' && sdkDeviceId ? sdkDeviceId : undefined);
 async function pickDevice() {
   if (outputMode === 'browser' && sdkDeviceId) return sdkDeviceId;
   const { devices = [] } = (await api.devices()) || {};
@@ -274,6 +275,8 @@ $('btnPlay').addEventListener('click', () => {
   run(async () => {
     if (!state.device && outputMode === 'browser' && sdkDeviceId) return api.transfer(sdkDeviceId, true);
     optimistic(() => { state.progressMs = currentProgress(); state.isPlaying = true; });
+    const here = localId();
+    if (here && state.device?.id !== here) return api.transfer(here, true);
     return api.play();
   });
 });
@@ -482,11 +485,11 @@ function playFromView(index) {
     // Liked Songs has no playable context for apps, so queue a window of songs from the tapped one.
     const uris = view.tracks.slice(index ?? 0).filter((x) => !x.local).slice(0, 100).map((x) => x.uri);
     if (!uris.length) { toast('No liked songs yet.'); return; }
-    run(() => api.play({ uris }), { pollAfter: 700 });
+    run(() => api.play({ uris }, localId()), { pollAfter: 700 });
   } else {
     const body = { context_uri: view.uri };
     if (t) body.offset = { uri: t.uri };
-    run(() => api.play(body), { pollAfter: 700 });
+    run(() => api.play(body, localId()), { pollAfter: 700 });
   }
 }
 $('trackList').addEventListener('click', (ev) => {
@@ -595,21 +598,43 @@ $('btnLogout').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- media session (lock screen, when audio plays in-app)
+let coverFor = '';
+let coverUrl = '';
+let metaKey = '';
 function updateMediaSession() {
   if (!('mediaSession' in navigator)) return;
   const t = state.track;
-  navigator.mediaSession.metadata = t ? new MediaMetadata({
-    title: t.name, artist: t.artists, album: t.album,
-    artwork: t.art ? [{ src: t.art, sizes: '640x640', type: 'image/jpeg' }] : [],
-  }) : null;
+  if (!t) { if (metaKey) { navigator.mediaSession.metadata = null; metaKey = ''; } return; }
+  const key = `${savedDisc()}|${document.documentElement.style.cssText.length}`;
+  const set = () => {
+    if (metaKey === `${t.id}|${coverUrl}`) return;
+    metaKey = `${t.id}|${coverUrl}`;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: t.name, artist: t.artists, album: 'Rose Player',
+      artwork: coverUrl ? [{ src: coverUrl, sizes: '512x512', type: 'image/png' }] : [],
+    });
+  };
+  set();
+  if (coverFor !== key) {
+    coverFor = key;
+    discCover(savedDisc()).then((u) => { coverUrl = u; set(); }).catch(() => {});
+  }
+  navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
+  try {
+    const dur = (t.durationMs || 0) / 1000;
+    if (dur) navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(dur, currentProgress() / 1000), playbackRate: 1 });
+  } catch { /* ignore */ }
 }
 if ('mediaSession' in navigator) {
   const h = (a, fn) => { try { navigator.mediaSession.setActionHandler(a, fn); } catch { /* unsupported */ } };
   h('play', () => $('btnPlay').click());
   h('pause', () => $('btnPause').click());
+  h('stop', () => $('btnStop').click());
   h('nexttrack', () => $('btnNext').click());
   h('previoustrack', () => $('btnPrev').click());
+  h('seekto', (d) => { if (d.seekTime != null) run(() => api.seek(Math.round(d.seekTime * 1000))); });
 }
+document.addEventListener('themechange', () => { coverFor = ''; updateMediaSession(); });
 
 // ---------------------------------------------------------------- boot
 async function boot() {
@@ -773,7 +798,7 @@ $('discGrid').addEventListener('click', (ev) => {
   const c = ev.target.closest('.case');
   if (!c) return;
   if (c.dataset.id === 'custom') { $('discFile').click(); return; }
-  saveDisc(c.dataset.id);
+  saveDisc(c.dataset.id); coverFor = ''; updateMediaSession();
   renderDisc();
   renderDiscGrid();
 });
@@ -783,7 +808,7 @@ $('discFile').addEventListener('change', async () => {
   if (!f) return;
   try {
     await setCustomArt(f);
-    saveDisc('custom');
+    saveDisc('custom'); coverFor = ''; updateMediaSession();
     renderDisc();
     renderDiscGrid();
     toast('Printed your picture on a disc ✿');

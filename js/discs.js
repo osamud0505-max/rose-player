@@ -146,3 +146,39 @@ export function cdMarkup(id, size) {
   const light = lightArt(size <= 256 ? 320 : 720);
   return `<div class="cd"><div class="cd-spin"><div class="cd-print" style="background-image:url('${art}')"></div></div><div class="cd-light" style="background-image:url('${light}')"></div></div>`;
 }
+
+/** A square picture of the chosen disc on a pink card, for the phone's media notification and lock screen. */
+export async function discCover(id, S = 512) {
+  const src = discArt(id, 640);
+  const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+  const light = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = lightArt(720); });
+  const cs = getComputedStyle(document.documentElement);
+  const v = (n, d) => cs.getPropertyValue(n).trim() || d;
+  const cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  // card: theme shell colours with soft polka dots
+  const bg = g.createLinearGradient(0, 0, 0, S);
+  bg.addColorStop(0, v('--shell-hi', '#f6ecee')); bg.addColorStop(1, v('--shell', '#dcc4c8'));
+  g.fillStyle = bg; g.fillRect(0, 0, S, S);
+  g.fillStyle = v('--accent', '#e0788e'); g.globalAlpha = 0.18;
+  for (let y = 16; y < S; y += 32) for (let x = (y / 32) % 2 ? 32 : 16; x < S; x += 32) { g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); }
+  g.globalAlpha = 1;
+  const c = S / 2, R = S * 0.4;
+  // shadow
+  g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = S * 0.04; g.shadowOffsetY = S * 0.012;
+  g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.restore();
+  // printed ring
+  g.save();
+  g.beginPath(); g.arc(c, c, R * R_EDGE, 0, Math.PI * 2); g.arc(c, c, R * R_PRINT, 0, Math.PI * 2, true); g.clip('evenodd');
+  const s = Math.min(img.width, img.height);
+  g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, c - R, c - R, R * 2, R * 2);
+  g.restore();
+  // clear hub: let the card show through, slightly frosted
+  g.beginPath(); g.arc(c, c, R * R_PRINT, 0, Math.PI * 2); g.arc(c, c, R * R_HOLE, 0, Math.PI * 2, true);
+  g.fillStyle = 'rgba(255,255,255,.28)'; g.fill('evenodd');
+  // punch the hole back to the card
+  g.save(); g.beginPath(); g.arc(c, c, R * R_HOLE, 0, Math.PI * 2); g.clip(); g.fillStyle = bg; g.fillRect(0, 0, S, S); g.restore();
+  // lamp light, rim and grooves
+  g.drawImage(light, c - R, c - R, R * 2, R * 2);
+  return cv.toDataURL('image/png');
+}
