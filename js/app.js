@@ -46,6 +46,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
+const BUILD = 'B12';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -367,14 +368,20 @@ async function openTracks(src) {
     // reports a next page OR we're still short of its total. Relying on `next` alone,
     // or assuming full pages, can stop early and hide the newest songs at the end.
     let total = 0;
+    const diag = view.diag = { pages: [], empty: 0, episodes: 0, nouri: 0, next: false };
     for (let offset = 0, guard = 0; guard < 400; guard++) {
       const page = src.liked ? await api.likedTracks(offset) : await api.playlistItems(src.id, offset);
       if (view?.token !== token) return;                 // user went back or opened another
       const raw = page?.items || [];
       total = page?.total ?? total;
       offset += raw.length;
+      diag.pages.push(raw.length); diag.next = !!page?.next;
+      for (const x of raw) {
+        const t = x?.item && typeof x.item === 'object' ? x.item : (x?.track && typeof x.track === 'object' ? x.track : null);
+        if (!t) diag.empty++; else if (t.type === 'episode') diag.episodes++; else if (!t.uri) diag.nouri++;
+      }
       const got = raw
-        .map((x) => x.item || x.track)                      // `item` after Spotify's 2026 rename
+        .map((x) => (x?.item && typeof x.item === 'object' ? x.item : x?.track))  // `item` after Spotify's 2026 rename; `track` may now be a boolean
         .filter((t) => t && t.uri && t.type !== 'episode')
         .map((t) => ({
           uri: t.uri,
@@ -388,6 +395,8 @@ async function openTracks(src) {
       if (!raw.length || (!page?.next && !(offset < total))) break;
     }
     const skipped = total - view.tracks.length;
+    view.total = total;
+    renderTracks();
     $('tvSub').textContent = `${view.tracks.length} SONGS` + (skipped > 0 ? ` · ${skipped} UNAVAILABLE` : '');
     if (!view.tracks.length) $('trackList').innerHTML = '<div class="li-empty">This playlist is empty.</div>';
   } catch (e) {
@@ -399,6 +408,13 @@ async function openTracks(src) {
   }
 }
 
+// A small readout under the last song, so a screenshot tells us exactly what Spotify sent.
+function diagLine() {
+  const d = view?.diag;
+  if (!d || view.total == null) return '';
+  return `<div class="tv-diag">LOADED ${view.tracks.length} OF ${view.total} · PAGES ${d.pages.join('+')}` +
+    `${d.empty ? ` · ${d.empty} BLANK` : ''}${d.episodes ? ` · ${d.episodes} PODCAST` : ''}${d.nouri ? ` · ${d.nouri} NO-ID` : ''} · ${BUILD}</div>`;
+}
 function renderTracks() {
   if (!view) return;
   const nowUri = state.track?.uri;
@@ -406,7 +422,7 @@ function renderTracks() {
     `<button class="tr${t.uri === nowUri ? ' now' : ''}${t.local ? ' dim' : ''}" data-i="${i}">` +
     `<span class="n">${t.uri === nowUri && state.isPlaying ? '♪' : i + 1}</span>` +
     `<span class="txt"><div class="t1">${esc(t.name)}</div><div class="t2">${esc(t.artists)}</div></span>` +
-    `<span class="d">${fmt(t.ms)}</span></button>`).join('');
+    `<span class="d">${fmt(t.ms)}</span></button>`).join('') + diagLine();
 }
 function markNowPlaying() {
   if (!view || $('trackView').hidden) return;
@@ -617,7 +633,7 @@ const MENUS = {
   ],
   help: () => [
     ['Setup guide', () => window.open('https://github.com/osamud0505-max/rose-player#one-time-setup', '_blank')],
-    ['About Rose Player', () => toast('ROSE PLAYER v0.3 ✿ made for osamu')],
+    ['About Rose Player', () => toast(`ROSE PLAYER ${BUILD} ✿ made for osamu`)],
   ],
 };
 let openMenu = null;

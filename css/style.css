@@ -778,3 +778,4 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 .pill { color: color-mix(in srgb, var(--ink) 80%, var(--edge)); }
 .seek-row .pills .pill { color: var(--btn-face); }
 @media (max-width: 380px) { .deck-top .lcd-spec { width: 46px; } .deck-top .lcd-lbl { display: none; } }
+.tv-diag { padding: 10px 8px 14px; text-align: center; font: 8px/1.4 "Silkscreen", monospace; letter-spacing: .06em; opacity: .7; color: var(--list-fg); }
