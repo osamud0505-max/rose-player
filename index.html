@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Archivo+Black&family=Silkscreen&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=15">
+  <link rel="stylesheet" href="css/style.css?v=16">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -120,7 +120,7 @@
         <div class="drawer-frame">
           <div class="pane active" id="pane-disc">
             <div id="discView" class="disc-view">
-              <div class="pane-head"><span class="emboss">NOW<br><small>SPINNING</small></span><button class="pill wide" id="btnDiscs">Discs</button></div>
+              <div class="pane-head"><span class="emboss"><i class="led"></i>NOW <small>SPINNING</small></span><button class="pill wide" id="btnDiscs">Discs</button></div>
               <div class="disc-wrap">
                 <div class="tray-well"><div class="cd-stage" id="disc"></div></div>
                 <div class="disc-meta">
@@ -131,14 +131,14 @@
               </div>
             </div>
             <div id="discPicker" class="disc-view" hidden>
-              <div class="pane-head"><span class="emboss">PICK A<br><small>DISC</small></span><button class="pill wide" id="btnDiscsDone">Done</button></div>
+              <div class="pane-head"><span class="emboss"><i class="led"></i>PICK A <small>DISC</small></span><button class="pill wide" id="btnDiscsDone">Done</button></div>
               <div class="listbox case-grid" id="discGrid" role="listbox" aria-label="Disc designs"></div>
               <input type="file" id="discFile" accept="image/*" hidden>
             </div>
           </div>
 
           <div class="pane" id="pane-lib">
-            <div class="pane-head" id="libHead"><span class="emboss">PLAY<br><small>LISTS</small></span></div>
+            <div class="pane-head" id="libHead"><span class="emboss"><i class="led"></i>PLAY<small>LISTS</small></span></div>
             <div class="listbox" id="libList" role="listbox" aria-label="Playlists"></div>
             <div class="trackview" id="trackView" hidden>
               <div class="pane-head tv-head">
@@ -155,7 +155,7 @@
           </div>
 
           <div class="pane" id="pane-dev">
-            <div class="pane-head"><span class="emboss">OUTPUT<br><small>DEVICES</small></span><button class="pill wide" id="btnRefreshDev">Refresh</button></div>
+            <div class="pane-head"><span class="emboss"><i class="led"></i>OUTPUT <small>DEVICES</small></span><button class="pill wide" id="btnRefreshDev">Refresh</button></div>
             <div class="listbox" id="devList" role="listbox" aria-label="Devices"></div>
             <p class="hint" id="devHint">Rose Player is the remote; your Spotify app plays the music. If your phone isn’t listed, open Spotify for a second, then tap Refresh.</p>
             <a class="pill wide open-sp" href="spotify:">Open Spotify app</a>
@@ -163,7 +163,7 @@
 
           <div class="pane" id="pane-skin">
             <div class="pane-head">
-              <span class="emboss">COLOR<br><small>THEMES</small></span>
+              <span class="emboss"><i class="led"></i>COLOR <small>THEMES</small></span>
               <span class="head-ctrls">
                 <span class="arrows"><button class="pill sq" id="skinPrev" aria-label="Previous theme">&#9664;</button><button class="pill sq" id="skinNext" aria-label="Next theme">&#9654;</button></span>
                 <button class="pill wide" id="skinSwitch">Switch</button>
@@ -221,6 +221,6 @@
     };
   </script>
   <script src="https://sdk.scdn.co/spotify-player.js" async></script>
-  <script type="module" src="js/app.js?v=29"></script>
+  <script type="module" src="js/app.js?v=30"></script>
 </body>
 </html>

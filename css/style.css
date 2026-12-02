@@ -791,3 +791,21 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 .li.pinned { box-shadow: inset 3px 0 0 var(--accent); }
 .pin-mark { width: 15px; height: 15px; vertical-align: -2px; margin-right: 5px; filter: drop-shadow(1px 1px 0 rgba(0,0,0,.35)); }
 .dd-title { padding: 6px 10px 5px; font: bold 11px Tahoma, Verdana, sans-serif; color: var(--ink-soft); border-bottom: 1px solid var(--edge); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+
+/* v13: panel headings as small LCD nameplates (match the display, not a poster font) */
+.emboss {
+  display: inline-flex; align-items: center; gap: 7px;
+  font: 10px/1 "Silkscreen", monospace; letter-spacing: .16em; white-space: nowrap;
+  color: var(--lcd-fg);
+  text-shadow: 0 0 4px color-mix(in srgb, var(--lcd-fg) 55%, transparent);
+  background: linear-gradient(180deg, var(--lcd-bg), var(--lcd-bg-2));
+  padding: 7px 11px 6px 9px; border-radius: 5px;
+  border: 1px solid var(--edge);
+  box-shadow: inset 1px 1px 3px rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.55);
+}
+.emboss small { font-size: inherit; letter-spacing: inherit; }
+.emboss .led {
+  width: 6px; height: 6px; border-radius: 50%; flex: none;
+  background: var(--accent);
+  box-shadow: 0 0 5px var(--accent), inset 0 -1px 1px rgba(0,0,0,.35);
+}
