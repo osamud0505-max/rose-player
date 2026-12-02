@@ -3,7 +3,7 @@ import * as auth from './auth.js';
 import { api, ApiError } from './api.js?v=5';
 import { THEMES, applyTheme, savedTheme } from './themes.js?v=5';
 import { createVisualizer } from './visualizer.js?v=5';
-import { DISCS, cdMarkup, discCover, savedDisc, saveDisc, setCustomArt } from './discs.js?v=16';
+import { DISCS, cdMarkup, discCover, savedDisc, saveDisc, setCustomArt, setSongArt, songArtNow } from './discs.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -49,7 +49,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B28';
+const BUILD = 'B29';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -64,6 +64,10 @@ let lastMarquee = '';
 let lastTrackId = null;
 function render() {
   const t = state.track;
+  if (setSongArt(t?.art || '') && savedDisc() === 'songcover') {
+    renderDisc();
+    if (!$('discPicker').hidden) renderDiscGrid();
+  }
   $('lcdState').innerHTML = state.isPlaying ? '&#9654;' : (t ? '&#10074;&#10074;' : '&#9632;');
   $('lcdState').classList.toggle('off', !state.isPlaying);
 
@@ -681,8 +685,14 @@ async function buildCovers(key) {
   const id = savedDisc();
   const n = spinNote ? FRAMES : 1;
   const datas = [];
-  for (let i = 0; i < n; i++) datas.push(await discCover(id, 512, (i / FRAMES) * Math.PI * 2));
-  const urls = await publishCovers(datas, `${key}-${Date.now() % 1e6}`);
+  let urls;
+  try {
+    for (let i = 0; i < n; i++) datas.push(await discCover(id, 512, (i / FRAMES) * Math.PI * 2));
+    urls = await publishCovers(datas, `${key.replace(/[^a-z0-9-]/gi, '').slice(-40)}-${Date.now() % 1e6}`);
+  } catch (e) {
+    // the album picture couldn't be drawn here: show Spotify's own picture instead
+    if (id === 'songcover' && songArtNow()) urls = [songArtNow()]; else throw e;
+  }
   if (coverFor === key) { coverFrames = urls; coverFrame = 0; updateMediaSession(); }
 }
 function updateMediaSession() {
@@ -690,14 +700,14 @@ function updateMediaSession() {
   const ms = navigator.mediaSession;
   const t = state.track;
   if (!t) return;
-  const key = `${savedDisc()}-${savedTheme()}-${spinNote ? 's' : 'f'}`;
+  const key = `${savedDisc()}-${savedTheme()}-${spinNote ? 's' : 'f'}${savedDisc() === 'songcover' ? '-' + songArtNow() : ''}`;
   if (coverFor !== key) { coverFor = key; buildCovers(key).catch(() => {}); }
   const cur = ms.metadata;
   const want = coverFrames[coverFrame % (coverFrames.length || 1)] || '';
   if (!cur || cur.title !== t.name || (cur.artwork?.[0]?.src || '') !== want) {
     ms.metadata = new MediaMetadata({
       title: t.name, artist: t.artists, album: 'Rose Player',
-      artwork: want ? [{ src: want, sizes: '512x512', type: 'image/png' }] : [],
+      artwork: want ? [{ src: want, sizes: want.endsWith('.png') || want.startsWith('data:image/png') ? '512x512' : '640x640', ...(want.includes('i.scdn.co') ? {} : { type: 'image/png' }) }] : [],
     });
   }
   ms.playbackState = state.isPlaying ? 'playing' : 'paused';

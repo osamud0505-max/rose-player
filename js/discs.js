@@ -75,15 +75,24 @@ const PICS = [
 ];
 export const DISCS = [
   ...PICS,
+  { id: 'songcover', name: 'Song Cover', song: true },
   { id: 'custom', name: 'My Picture', custom: true },
 ];
 
 const ADD_ART = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#d9c3c8"/><text x="50" y="16" font-family="Tahoma,sans-serif" font-size="8" fill="#7c6368" text-anchor="middle">+ YOUR PICTURE</text></svg>');
 
+const SONG_ART = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6c1d3"/><stop offset="1" stop-color="#b98aa0"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><text x="50" y="14" font-family="Tahoma,sans-serif" font-size="7.5" font-weight="bold" fill="#fff" text-anchor="middle">♪ SONG COVER ♪</text></svg>');
+// The album art of whatever is playing now (used by the 'Song Cover' disc).
+let songArt = '';
+/** Returns true when the art changed. */
+export function setSongArt(url) { if (url === songArt) return false; songArt = url || ''; return true; }
+export function songArtNow() { return songArt; }
+
 /** The print artwork URL for a design. */
 export function discArt(id, size = 640) {
   const d = DISCS.find((x) => x.id === id) || DISCS[0];
   if (d.custom) return customArt() || ADD_ART;
+  if (d.song) return songArt || SONG_ART;
   return `assets/discs/${d.id}${size <= 256 ? '-sm' : ''}.${d.ext || 'jpg'}`;
 }
 
@@ -179,7 +188,7 @@ export function cdMarkup(id, size) {
 /** A square picture of the chosen disc on a pink card, for the phone's media notification and lock screen. */
 export async function discCover(id, S = 512, angle = 0) {
   const src = discArt(id, 640);
-  const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+  const img = await new Promise((ok, bad) => { const i = new Image(); if (/^https?:/.test(src)) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = bad; i.src = src; });
   const light = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = lightArt(720); });
   const cs = getComputedStyle(document.documentElement);
   const v = (n, d) => cs.getPropertyValue(n).trim() || d;
