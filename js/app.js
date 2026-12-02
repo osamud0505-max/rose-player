@@ -46,7 +46,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B12';
+const BUILD = 'B13';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -354,6 +354,11 @@ function showTrackView(on) {
   $('libHead').hidden = on;
   $('trackView').hidden = !on;
 }
+$('btnSort').addEventListener('click', () => {
+  sortNewest = !sortNewest;
+  try { localStorage.setItem('rp.sort', sortNewest ? 'newest' : 'order'); } catch { /* ignore */ }
+  renderTracks(); $('trackList').scrollTop = 0;
+});
 $('btnBack').addEventListener('click', () => { view = null; showTrackView(false); });
 
 async function openTracks(src) {
@@ -381,14 +386,15 @@ async function openTracks(src) {
         if (!t) diag.empty++; else if (t.type === 'episode') diag.episodes++; else if (!t.uri) diag.nouri++;
       }
       const got = raw
-        .map((x) => (x?.item && typeof x.item === 'object' ? x.item : x?.track))  // `item` after Spotify's 2026 rename; `track` may now be a boolean
-        .filter((t) => t && t.uri && t.type !== 'episode')
-        .map((t) => ({
+        .map((x) => [x?.item && typeof x.item === 'object' ? x.item : x?.track, x?.added_at || x?.added || ''])  // `item` after Spotify's 2026 rename; `track` may now be a boolean
+        .filter(([t]) => t && typeof t === 'object' && t.uri && t.type !== 'episode')
+        .map(([t, added]) => ({
           uri: t.uri,
           name: t.name,
           artists: (t.artists || []).map((a) => a.name).join(', '),
           ms: t.duration_ms,
           local: !!t.is_local,
+          added,
         }));
       view.tracks.push(...got);
       renderTracks();
@@ -415,10 +421,14 @@ function diagLine() {
   return `<div class="tv-diag">LOADED ${view.tracks.length} OF ${view.total} · PAGES ${d.pages.join('+')}` +
     `${d.empty ? ` · ${d.empty} BLANK` : ''}${d.episodes ? ` · ${d.episodes} PODCAST` : ''}${d.nouri ? ` · ${d.nouri} NO-ID` : ''} · ${BUILD}</div>`;
 }
+let sortNewest = (() => { try { return localStorage.getItem('rp.sort') !== 'order'; } catch { return true; } })();
 function renderTracks() {
   if (!view) return;
   const nowUri = state.track?.uri;
-  $('trackList').innerHTML = view.tracks.map((t, i) =>
+  const order = view.tracks.map((_, i) => i);
+  if (sortNewest) order.sort((a, b) => (view.tracks[b].added || '').localeCompare(view.tracks[a].added || '') || b - a);
+  $('btnSort').textContent = sortNewest ? 'NEWEST' : 'ORDER';
+  $('trackList').innerHTML = order.map((i) => [view.tracks[i], i]).map(([t, i]) =>
     `<button class="tr${t.uri === nowUri ? ' now' : ''}${t.local ? ' dim' : ''}" data-i="${i}">` +
     `<span class="n">${t.uri === nowUri && state.isPlaying ? '♪' : i + 1}</span>` +
     `<span class="txt"><div class="t1">${esc(t.name)}</div><div class="t2">${esc(t.artists)}</div></span>` +
