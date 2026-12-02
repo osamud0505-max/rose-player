@@ -457,22 +457,31 @@ svg { width: 1em; height: 1em; fill: currentColor; }
 /* ---------- real-looking CDs ---------- */
 .disc-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .disc-view[hidden] { display: none; }
-.cd-stage { width: min(58vw, 220px, 32dvh); aspect-ratio: 1; filter: drop-shadow(0 4px 6px rgba(40,10,20,.45)); }
+.cd-stage { width: min(54vw, 210px, 29dvh); aspect-ratio: 1; filter: drop-shadow(0 4px 6px rgba(40,10,20,.45)); }
 .cd {
   position: relative; width: 100%; height: 100%; border-radius: 50%;
-  -webkit-mask: radial-gradient(circle closest-side, transparent 0 12.3%, #000 12.6%);
-  mask: radial-gradient(circle closest-side, transparent 0 12.3%, #000 12.6%);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 16.3%, #000 16.6%);
+  mask: radial-gradient(circle closest-side, transparent 0 16.3%, #000 16.6%);
 }
 .cd-spin { position: absolute; inset: 0; border-radius: 50%; will-change: transform; }
 .cd-stage.spinning .cd-spin { animation: spin 2.4s linear infinite; }
 .cd-print {
   position: absolute; inset: 0; border-radius: 50%;
   background-size: cover; background-position: center;
-  -webkit-mask: radial-gradient(circle closest-side, transparent 0 36.8%, #000 37.1% 97.7%, transparent 97.9%);
-  mask: radial-gradient(circle closest-side, transparent 0 36.8%, #000 37.1% 97.7%, transparent 97.9%);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 40.8%, #000 41.1% 97.3%, transparent 97.6%);
+  mask: radial-gradient(circle closest-side, transparent 0 40.8%, #000 41.1% 97.3%, transparent 97.6%);
+  opacity: .94;
 }
 .cd-light { position: absolute; inset: 0; border-radius: 50%; background-size: 100% 100%; pointer-events: none; }
-.cd-stage { filter: drop-shadow(0 1px 0 rgba(255,255,255,.4)) drop-shadow(1px 5px 6px rgba(40,10,20,.45)); }
+.cd-stage { filter: drop-shadow(1px 4px 5px rgba(0,0,0,.55)); position: relative; }
+/* dark CD tray the disc sits in, with the spindle showing through the hole */
+.tray-well {
+  position: relative; padding: 7%; border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #9a9ea8 0 7%, #4a4d55 7.5% 9%, #1b1a1d 9.5% 11%, transparent 11.5%),
+    radial-gradient(circle closest-side, #121013 0 88%, #050405 96%, #000 100%);
+  box-shadow: inset 0 3px 10px rgba(0,0,0,.9), 0 0 0 2px var(--edge), 0 1px 0 3px rgba(255,255,255,.55);
+}
 /* picker: discs in clear jewel cases on black, like a collection */
 .case-grid {
   background: #0d0b0c; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 10px; align-content: start;

@@ -3,7 +3,7 @@ import * as auth from './auth.js';
 import { api, ApiError } from './api.js?v=4';
 import { THEMES, applyTheme, savedTheme } from './themes.js?v=4';
 import { createVisualizer } from './visualizer.js?v=4';
-import { DISCS, cdMarkup, savedDisc, saveDisc, setCustomArt } from './discs.js?v=6';
+import { DISCS, cdMarkup, savedDisc, saveDisc, setCustomArt } from './discs.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');

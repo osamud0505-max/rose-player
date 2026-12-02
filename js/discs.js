@@ -61,15 +61,13 @@ export async function setCustomArt(file) {
 }
 
 // ---------- lighting ----------
-// Real CD proportions, as a fraction of the radius (120 mm disc):
-const R_HOLE = 0.125;     // 15 mm center hole
-const R_STACK = 0.29;     // raised stacking ring
-const R_MIRROR = 0.335;   // start of the shiny data area
-const R_PRINT = 0.37;     // where the printed label begins
-const R_EDGE = 0.978;     // print stops just short of the clear rim
+// Proportions taken from photos of printed discs: big clear center, print from ~41% out.
+const R_HOLE = 0.165;
+const R_PRINT = 0.41;
+const R_EDGE = 0.975;
 
 const lightCache = new Map();
-/** A still image of everything that doesn't rotate: clear hub, rings, mirror band, rim, gloss and shading. */
+/** A still overlay for everything that doesn't rotate: clear hub rings, pressed grooves, rim, soft gloss. */
 function lightArt(size) {
   if (lightCache.has(size)) return lightCache.get(size);
   const cv = document.createElement('canvas');
@@ -77,66 +75,45 @@ function lightArt(size) {
   const g = cv.getContext('2d');
   const c = size / 2, R = size / 2;
   const ring = (r0, r1, fill) => { g.beginPath(); g.arc(c, c, r1 * R, 0, Math.PI * 2); g.arc(c, c, r0 * R, 0, Math.PI * 2, true); g.fillStyle = fill; g.fill(); };
-  const circle = (r, stroke, w) => { g.beginPath(); g.arc(c, c, r * R, 0, Math.PI * 2); g.strokeStyle = stroke; g.lineWidth = w * R; g.stroke(); };
-  const radial = (r0, r1, stops) => { const gr = g.createRadialGradient(c, c, r0 * R, c, c, r1 * R); stops.forEach(([o, col]) => gr.addColorStop(o, col)); return gr; };
+  const circle = (r, stroke, w) => { g.beginPath(); g.arc(c, c, r * R, 0, Math.PI * 2); g.strokeStyle = stroke; g.lineWidth = Math.max(1, w * R); g.stroke(); };
+  const ridge = (r, w, a) => { // a molded ridge: light edge facing the lamp, dark edge away
+    circle(r - w / 2, `rgba(255,255,255,${a})`, w * 0.45);
+    circle(r + w / 2, `rgba(0,0,0,${a * 0.6})`, w * 0.35);
+  };
 
-  // --- clear plastic hub: faint fill, molded rings, stacking ring ridge
-  ring(R_HOLE, R_MIRROR, 'rgba(255,255,255,.10)');
-  ring(R_HOLE, R_HOLE + 0.012, 'rgba(255,255,255,.55)');               // hole lip catches light
-  ring(R_HOLE + 0.012, R_HOLE + 0.02, 'rgba(0,0,0,.18)');
-  for (let r = 0.16; r < 0.27; r += 0.011) { circle(r, 'rgba(255,255,255,.16)', 0.003); circle(r + 0.004, 'rgba(0,0,0,.07)', 0.002); }
-  ring(R_STACK - 0.018, R_STACK, radial(R_STACK - 0.018, R_STACK, [[0, 'rgba(255,255,255,.05)'], [0.6, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,.2)']]));
-  ring(R_STACK, R_STACK + 0.012, 'rgba(0,0,0,.22)');
-  for (let r = 0.305; r < R_MIRROR; r += 0.008) circle(r, 'rgba(255,255,255,.14)', 0.002);
+  // clear plastic center: very faint body, molded ridges like a real hub
+  ring(R_HOLE, R_PRINT, 'rgba(255,255,255,.06)');
+  circle(R_HOLE + 0.004, 'rgba(255,255,255,.7)', 0.008);      // hole edge
+  ridge(0.215, 0.01, 0.22);
+  ring(0.29, 0.335, 'rgba(255,255,255,.07)');                 // stacking ring band
+  ridge(0.29, 0.01, 0.45);
+  ridge(0.335, 0.01, 0.4);
+  circle(R_PRINT, 'rgba(255,255,255,.45)', 0.006);           // where the print starts
 
-  // --- mirror band: polished metal with a sweep of light
-  const metal = g.createConicGradient ? g.createConicGradient(-Math.PI / 4, c, c) : null;
-  if (metal) {
-    [[0, '#8d929e'], [0.08, '#f4f6fa'], [0.2, '#a6abb6'], [0.33, '#dfe2e8'], [0.5, '#7f8491'], [0.58, '#eef0f4'], [0.75, '#9a9faa'], [0.9, '#e6e8ee'], [1, '#8d929e']]
-      .forEach(([o, col]) => metal.addColorStop(o, col));
-  }
-  ring(R_MIRROR, R_PRINT, metal || '#c8ccd4');
-  circle(R_MIRROR, 'rgba(255,255,255,.8)', 0.004);
-  circle(R_PRINT, 'rgba(0,0,0,.35)', 0.004);
+  // pressed grooves across the printed area (what makes it read as a disc, not a sticker)
+  for (let r = R_PRINT + 0.012; r < R_EDGE; r += 0.0105) circle(r, 'rgba(255,255,255,.045)', 0.0025);
+  [0.5, 0.63, 0.74, 0.86, 0.93].forEach((r) => circle(r, 'rgba(255,255,255,.12)', 0.003));
 
-  // --- clear outer rim
-  ring(R_EDGE, 1, 'rgba(255,255,255,.28)');
-  circle(R_EDGE, 'rgba(0,0,0,.25)', 0.004);
-  circle(0.996, 'rgba(255,255,255,.75)', 0.006);
+  // clear rim and edge
+  ring(R_EDGE, 1, 'rgba(255,255,255,.18)');
+  circle(R_EDGE, 'rgba(255,255,255,.35)', 0.004);
+  circle(0.995, 'rgba(255,255,255,.7)', 0.008);
 
-  // --- lacquer gloss and shading over the whole face (clipped to the disc, not the hole)
+  // soft lamp reflection and falloff, clipped to the disc
   g.save();
   g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.arc(c, c, R_HOLE * R, 0, Math.PI * 2, true); g.clip('evenodd');
-  // edge falloff on the print, like a curved glossy surface
-  g.fillStyle = radial(0.78, 1, [[0, 'rgba(0,0,0,0)'], [0.85, 'rgba(0,0,0,.16)'], [1, 'rgba(0,0,0,.05)']]);
-  g.fillRect(0, 0, size, size);
-  // big soft window reflection, upper left
-  const hl = g.createRadialGradient(c - R * 0.42, c - R * 0.5, 0, c - R * 0.42, c - R * 0.5, R * 0.95);
-  hl.addColorStop(0, 'rgba(255,255,255,.42)'); hl.addColorStop(0.45, 'rgba(255,255,255,.13)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  const hl = g.createRadialGradient(c - R * 0.35, c - R * 0.45, 0, c - R * 0.35, c - R * 0.45, R * 1.05);
+  hl.addColorStop(0, 'rgba(255,255,255,.22)'); hl.addColorStop(0.5, 'rgba(255,255,255,.06)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = hl; g.fillRect(0, 0, size, size);
-  // shade lower right
   const sh = g.createLinearGradient(c - R, c - R, c + R, c + R);
-  sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(0.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.22)');
+  sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(0.6, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.18)');
   g.fillStyle = sh; g.fillRect(0, 0, size, size);
-  // crisp specular streaks: one long arc, one short opposite
+  // small bright glints on the hub ridges, upper left, like the photos
   g.lineCap = 'round';
-  const streak = (r, a0, a1, w, alpha) => {
-    const gr = g.createLinearGradient(c + Math.cos(a0) * r * R, c + Math.sin(a0) * r * R, c + Math.cos(a1) * r * R, c + Math.sin(a1) * r * R);
-    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, `rgba(255,255,255,${alpha})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.beginPath(); g.arc(c, c, r * R, a0, a1); g.strokeStyle = gr; g.lineWidth = w * R; g.stroke();
-  };
-  streak(0.9, Math.PI * 1.05, Math.PI * 1.45, 0.05, 0.5);
-  streak(0.66, Math.PI * 1.1, Math.PI * 1.35, 0.03, 0.35);
-  streak(0.88, Math.PI * 0.1, Math.PI * 0.28, 0.025, 0.28);
-  // rainbow diffraction where the plastic/metal is bare: a narrow band through the hub
-  if (g.createConicGradient) {
-    const rb = g.createConicGradient(-Math.PI * 0.85, c, c);
-    const hues = [[0, 'rgba(255,0,150,0)'], [0.02, 'rgba(255,80,180,.45)'], [0.04, 'rgba(120,170,255,.45)'], [0.06, 'rgba(90,255,190,.45)'], [0.08, 'rgba(255,240,120,.45)'], [0.1, 'rgba(255,120,80,0)'],
-      [0.5, 'rgba(255,0,150,0)'], [0.52, 'rgba(255,80,180,.35)'], [0.54, 'rgba(120,170,255,.35)'], [0.56, 'rgba(90,255,190,.35)'], [0.58, 'rgba(255,240,120,.35)'], [0.6, 'rgba(255,120,80,0)'], [1, 'rgba(0,0,0,0)']];
-    hues.forEach(([o, col]) => rb.addColorStop(o, col));
-    ring(R_HOLE + 0.02, R_PRINT, rb);
-    ring(R_EDGE, 1, rb);
-  }
+  [[0.29, 0.5], [0.335, 0.4]].forEach(([r, a]) => {
+    g.beginPath(); g.arc(c, c, r * R, Math.PI * 1.12, Math.PI * 1.38);
+    g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = Math.max(1.5, 0.012 * R); g.stroke();
+  });
   g.restore();
 
   const url = cv.toDataURL('image/png');
