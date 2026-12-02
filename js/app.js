@@ -23,6 +23,9 @@ const state = {
 let sdkPlayer = null;
 let sdkDeviceId = null;
 let sdkFailed = false;
+// Where music plays: 'app' = the Spotify app (default; Rose Player is the remote),
+// 'browser' = inside Rose Player via the Web Playback SDK.
+let outputMode = (() => { try { return localStorage.getItem('rp.output') || 'app'; } catch { return 'app'; } })();
 let showRemaining = false;
 let seeking = false;
 let pollTimer = 0;
@@ -46,7 +49,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B14';
+const BUILD = 'B15';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -184,7 +187,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) poll
 
 // ---------------------------------------------------------------- in-app playback (Web Playback SDK)
 function initSdk() {
-  if (sdkPlayer || !state.loggedIn || !window.Spotify) return;
+  if (outputMode !== 'browser' || sdkPlayer || !state.loggedIn || !window.Spotify) return;
   sdkPlayer = new window.Spotify.Player({
     name: 'Rose Player',
     getOAuthToken: (cb) => { auth.accessToken().then((t) => cb(t)); },
@@ -213,6 +216,25 @@ document.addEventListener('pointerdown', () => {
 }, { capture: true });
 
 // ---------------------------------------------------------------- commands
+/** The device to wake up when nothing is active: the phone's Spotify app first, unless the person chose in-browser. */
+async function pickDevice() {
+  if (outputMode === 'browser' && sdkDeviceId) return sdkDeviceId;
+  const { devices = [] } = (await api.devices()) || {};
+  const others = devices.filter((d) => d.id && d.id !== sdkDeviceId && !d.is_restricted && d.name !== 'Rose Player');
+  const phone = others.find((d) => d.type === 'Smartphone');
+  return (phone || others[0])?.id || (outputMode === 'browser' ? sdkDeviceId : null);
+}
+function setOutput(mode) {
+  outputMode = mode;
+  try { localStorage.setItem('rp.output', mode); } catch { /* ignore */ }
+  if (mode === 'browser') { initSdk(); toast('Playing inside Rose Player from now on.'); }
+  else {
+    if (sdkPlayer) { sdkPlayer.disconnect(); sdkPlayer = null; sdkDeviceId = null; }
+    toast('Playing through the Spotify app from now on.');
+    pickDevice().then((id) => id && run(() => api.transfer(id, state.isPlaying))).catch(() => {});
+  }
+}
+
 async function run(fn, { pollAfter = 350 } = {}) {
   if (DEMO) return;
   if (!state.loggedIn) { openSheet(); return; }
@@ -220,11 +242,18 @@ async function run(fn, { pollAfter = 350 } = {}) {
     await fn();
   } catch (e) {
     if (e instanceof ApiError && e.reason === 'NO_ACTIVE_DEVICE' || e?.status === 404) {
-      if (sdkDeviceId) {
-        try { await api.transfer(sdkDeviceId, true); schedulePoll(800); return; } catch { /* fall through */ }
+      const target = await pickDevice().catch(() => null);
+      if (target) {
+        try {
+          await api.transfer(target, false);
+          await new Promise((r) => setTimeout(r, 700));
+          await fn();
+          schedulePoll(800);
+          return;
+        } catch { /* fall through */ }
       }
-      toast('No device is playing. Pick one in DEVICES.');
-      showPane('pane-dev');
+      toast(outputMode === 'app' ? 'Open the Spotify app on your phone once, then press play again.' : 'No device is playing. Pick one in DEVICES.');
+      showPane('pane-dev'); loadDevices();
       return;
     }
     toast(e.message || 'Something went wrong.');
@@ -243,7 +272,7 @@ $('btnPlay').addEventListener('click', () => {
   pressFx('btnPlay');
   if (DEMO) { optimistic(() => { state.progressMs = currentProgress(); state.isPlaying = true; }); return; }
   run(async () => {
-    if (!state.device && sdkDeviceId) return api.transfer(sdkDeviceId, true);
+    if (!state.device && outputMode === 'browser' && sdkDeviceId) return api.transfer(sdkDeviceId, true);
     optimistic(() => { state.progressMs = currentProgress(); state.isPlaying = true; });
     return api.play();
   });
@@ -634,6 +663,8 @@ const MENUS = {
     ['Show time remaining', () => { showRemaining = !showRemaining; tick(); }, '', showRemaining],
     ['Button clicks', () => setClicks(!clicksOn), '', clicksOn],
     ['Windowshade mode', () => $('window').classList.toggle('shaded'), '', $('window').classList.contains('shaded')],
+    ['Play through Spotify app', () => setOutput('app'), '', outputMode === 'app'],
+    ['Play inside Rose Player', () => setOutput('browser'), '', outputMode === 'browser'],
   ],
   view: () => [
     ['Now spinning', () => showPane('pane-disc')],
