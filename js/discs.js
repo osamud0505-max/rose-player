@@ -174,6 +174,17 @@ export async function discCover(id, S = 512, angle = 0) {
   const s = Math.min(img.width, img.height);
   g.translate(c, c); g.rotate(angle); g.translate(-c, -c);
   g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, c - R, c - R, R * 2, R * 2);
+  // a printed label arc that turns with the disc, so each frame reads as a step of the spin
+  const label = '\u2740 ROSE PLAYER \u2740';
+  const rr = R * (R_PRINT + R_EDGE) / 2;
+  g.font = `700 ${Math.round(R * 0.1)}px "Archivo Black", Tahoma, sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = R * 0.03;
+  const span = 2.3, chars = [...label];
+  chars.forEach((ch, i) => {
+    const a = -Math.PI / 2 - span / 2 + (span * (i + 0.5)) / chars.length;
+    g.save(); g.translate(c + Math.cos(a) * rr, c + Math.sin(a) * rr); g.rotate(a + Math.PI / 2); g.fillText(ch, 0, 0); g.restore();
+  });
   g.restore();
   // clear hub: let the card show through, slightly frosted
   g.beginPath(); g.arc(c, c, R * R_PRINT, 0, Math.PI * 2); g.arc(c, c, R * R_HOLE, 0, Math.PI * 2, true);

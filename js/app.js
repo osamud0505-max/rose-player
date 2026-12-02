@@ -3,7 +3,7 @@ import * as auth from './auth.js';
 import { api, ApiError } from './api.js?v=5';
 import { THEMES, applyTheme, savedTheme } from './themes.js?v=5';
 import { createVisualizer } from './visualizer.js?v=5';
-import { DISCS, cdMarkup, discCover, savedDisc, saveDisc, setCustomArt } from './discs.js?v=11';
+import { DISCS, cdMarkup, discCover, savedDisc, saveDisc, setCustomArt } from './discs.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -49,7 +49,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B19';
+const BUILD = 'B20';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -602,7 +602,7 @@ $('btnLogout').addEventListener('click', () => {
 let coverFor = '';
 let coverFrames = [];       // URLs of the disc turned a little further in each frame
 let coverFrame = 0;
-const FRAMES = 12;
+const FRAMES = 16;   // 22.5 degrees per step
 let spinNote = (() => { try { return localStorage.getItem('rp.spinNote') !== 'off'; } catch { return true; } })();
 // Android's media notification ignores some image URLs (and the Spotify SDK can overwrite our
 // metadata), so serve the generated covers from real same-site URLs via the service worker,
@@ -654,7 +654,7 @@ setInterval(() => {
   if (!spinNote || !state.isPlaying || coverFrames.length < 2) return;
   coverFrame = (coverFrame + 1) % coverFrames.length;
   updateMediaSession();
-}, 450);
+}, 200);           // 16 steps x 200 ms = one even turn every 3.2 s
 function setSpinNote(on) {
   spinNote = on;
   try { localStorage.setItem('rp.spinNote', on ? 'on' : 'off'); } catch { /* ignore */ }
