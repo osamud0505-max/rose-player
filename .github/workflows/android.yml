@@ -36,6 +36,18 @@ jobs:
           name: RosePlayer-apk
           path: RosePlayer.apk
 
+      # On a pull request, put its APK at a fixed test link so it can be tried on the phone before merging:
+      # https://github.com/<owner>/rose-player/releases/download/android-test/RosePlayer.apk
+      - name: Publish to the android-test release
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh release delete android-test --yes --cleanup-tag 2>/dev/null || true
+          gh release create android-test RosePlayer.apk --prerelease --target "$HEAD_SHA" --title "Rose Player for Android (test build)" --notes "Test build from pull request #$PR (${HEAD_SHA::7}). Not merged yet."
+
       # On main, keep one always-current download link:
       # https://github.com/<owner>/rose-player/releases/download/android-latest/RosePlayer.apk
       - name: Publish to the android-latest release
@@ -80,7 +92,6 @@ jobs:
             adb logcat -c
             adb shell am start -W -n com.osamu.roseplayer/.MainActivity
             sleep 12
-            timeout 60 adb exec-out screencap -p > screen.png || true
             timeout 60 adb shell pidof com.osamu.roseplayer > pid.txt || true
             timeout 60 adb logcat -d -b crash > crash.txt || true
             timeout 90 adb logcat -d -t 3000 > logcat.txt || true
@@ -92,7 +103,6 @@ jobs:
           path: |
             crash.txt
             logcat.txt
-            screen.png
 
       - name: Check it stayed open
         run: |
