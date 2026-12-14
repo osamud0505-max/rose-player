@@ -35,6 +35,10 @@ import java.io.ByteArrayInputStream
  * small bridge (window.RoseAndroid) to YouTube Music's now-playing info and controls.
  */
 class MainActivity : ComponentActivity() {
+    companion object {
+        private var renderDeaths = 0
+    }
+
     private var webOrNull: WebView? = null
     private val web: WebView get() = webOrNull!!
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -107,7 +111,13 @@ class MainActivity : ComponentActivity() {
                 (view.parent as? ViewGroup)?.removeView(view)
                 view.destroy()
                 webOrNull = null
-                recreate()
+                renderDeaths++
+                if (renderDeaths <= 1) recreate() else {
+                    val root = FrameLayout(this@MainActivity)
+                    showProblem(root, "Rose Player's screen (Android System WebView) keeps closing on this phone. " +
+                        "Try updating Android System WebView and Chrome in the Play Store, then open Rose Player again.",
+                        IllegalStateException("WebView render process $why"))
+                }
                 return true
             }
 
