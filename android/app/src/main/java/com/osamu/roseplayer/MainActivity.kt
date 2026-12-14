@@ -95,6 +95,22 @@ class MainActivity : ComponentActivity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 loader.shouldInterceptRequest(request.url)
 
+            // If the WebView's drawing process dies, Android closes the whole app unless this returns true.
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                val why = if (detail.didCrash()) "crashed" else "was stopped by Android to free memory"
+                safe {
+                    RoseApp.crashFile(application).writeText(
+                        "Rose Player ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}\n" +
+                            "The WebView screen process $why (renderer priority ${detail.rendererPriorityAtExit()})."
+                    )
+                }
+                (view.parent as? ViewGroup)?.removeView(view)
+                view.destroy()
+                webOrNull = null
+                recreate()
+                return true
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.host == "appassets.androidplatform.net") return false
                 // Links out (setup guide, etc.) open in the browser, not inside the player.
