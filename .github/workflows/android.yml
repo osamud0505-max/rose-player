@@ -36,6 +36,18 @@ jobs:
           name: RosePlayer-apk
           path: RosePlayer.apk
 
+      # On a pull request, put its APK at a fixed test link so it can be tried on the phone before merging:
+      # https://github.com/<owner>/rose-player/releases/download/android-test/RosePlayer.apk
+      - name: Publish to the android-test release
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh release delete android-test --yes --cleanup-tag 2>/dev/null || true
+          gh release create android-test RosePlayer.apk --prerelease --target "$HEAD_SHA" --title "Rose Player for Android (test build)" --notes "Test build from pull request #$PR (${HEAD_SHA::7}). Not merged yet."
+
       # On main, keep one always-current download link:
       # https://github.com/<owner>/rose-player/releases/download/android-latest/RosePlayer.apk
       - name: Publish to the android-latest release
@@ -51,3 +63,50 @@ jobs:
           else
             gh release create android-latest RosePlayer.apk --prerelease --title "Rose Player for Android (latest)" --notes "Built from ${GITHUB_SHA::7}. Download RosePlayer.apk on your phone and open it to install."
           fi
+
+  # Installs the APK on an emulator, opens it, and fails if it crashes. Keeps the log and a screenshot.
+  smoke-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RosePlayer-apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Open the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r RosePlayer.apk
+            adb logcat -c
+            adb shell am start -W -n com.osamu.roseplayer/.MainActivity
+            sleep 12
+            timeout 60 adb shell pidof com.osamu.roseplayer > pid.txt || true
+            timeout 60 adb logcat -d -b crash > crash.txt || true
+            timeout 90 adb logcat -d -t 3000 > logcat.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test
+          path: |
+            crash.txt
+            logcat.txt
+
+      - name: Check it stayed open
+        run: |
+          cat crash.txt
+          grep -A40 "FATAL EXCEPTION" crash.txt logcat.txt && exit 1
+          test -s pid.txt || { echo "Rose Player is not running"; exit 1; }
+          echo "Rose Player opened and is running."

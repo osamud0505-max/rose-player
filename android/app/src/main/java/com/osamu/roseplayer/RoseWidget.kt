@@ -12,8 +12,8 @@ import android.widget.RemoteViews
 class RoseWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        NowPlaying.start(context)
-        render(context, manager, ids)
+        safe { NowPlaying.start(context) }
+        safe { render(context, manager, ids) }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -24,8 +24,8 @@ class RoseWidget : AppWidgetProvider() {
             ACT_NEXT -> "next"
             else -> return
         }
-        NowPlaying.start(context)
-        NowPlaying.command(cmd, "")
+        safe { NowPlaying.start(context) }
+        safe { NowPlaying.command(cmd, "") }
         updateAll(context)
     }
 
@@ -35,9 +35,9 @@ class RoseWidget : AppWidgetProvider() {
         private const val ACT_NEXT = "com.osamu.roseplayer.NEXT"
 
         fun updateAll(ctx: Context) {
-            val mgr = AppWidgetManager.getInstance(ctx) ?: return
-            val ids = mgr.getAppWidgetIds(ComponentName(ctx, RoseWidget::class.java))
-            if (ids.isNotEmpty()) render(ctx, mgr, ids)
+            val mgr = safe { AppWidgetManager.getInstance(ctx) } ?: return
+            val ids = safe { mgr.getAppWidgetIds(ComponentName(ctx, RoseWidget::class.java)) } ?: return
+            if (ids.isNotEmpty()) safe { render(ctx, mgr, ids) }
         }
 
         private fun broadcast(ctx: Context, action: String, code: Int): PendingIntent =
