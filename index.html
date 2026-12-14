@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Archivo+Black&family=Silkscreen&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=16">
+  <link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -203,6 +203,21 @@
           <button class="pill wide primary" id="btnConnect">Connect Spotify</button>
           <p class="fine">Needs Spotify Premium. Nothing leaves your phone except the login with Spotify.</p>
         </div>
+        <div id="setupNative" hidden>
+          <p id="nativeStatus"></p>
+          <ol class="steps" id="nativeSteps">
+            <li>Tap <b>Allow notification access</b> and switch on <b>Rose Player</b>.</li>
+            <li>Switch greyed out, or a “Restricted setting” message? Tap <b>Open App info</b>, then <b>⋮</b> at the top right, then <b>Allow restricted settings</b>. Then do step 1 again.</li>
+            <li>Play something in YouTube Music.</li>
+          </ol>
+          <button class="pill wide primary" id="btnAccess">Allow notification access</button>
+          <div class="btn-row">
+            <button class="pill wide" id="btnAppInfo">Open App info</button>
+            <button class="pill wide" id="btnOpenYtm">Open YouTube Music</button>
+          </div>
+          <p class="fine">Android calls this notification access. Rose Player uses it only to see what YouTube Music is playing and to send play, pause, skip and seek. It doesn’t read or keep your notifications. YouTube Music doesn’t share your playlists with other apps, so you still pick music there.</p>
+          <p class="fine" id="nativeVer"></p>
+        </div>
         <div id="setupLoggedIn" hidden>
           <p>Connected as <b id="whoami">you</b>.</p>
           <button class="pill wide" id="btnLogout">Disconnect</button>
@@ -220,7 +235,14 @@
       document.dispatchEvent(new Event('spotify-sdk-ready'));
     };
   </script>
-  <script src="https://sdk.scdn.co/spotify-player.js" async></script>
-  <script type="module" src="js/app.js?v=30"></script>
+  <script>
+    // The Android app (YouTube Music remote) doesn't use Spotify, so skip loading its player there.
+    if (!window.RoseAndroid) {
+      var sdk = document.createElement('script');
+      sdk.src = 'https://sdk.scdn.co/spotify-player.js'; sdk.async = true;
+      document.head.appendChild(sdk);
+    }
+  </script>
+  <script type="module" src="js/app.js?v=31"></script>
 </body>
 </html>

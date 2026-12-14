@@ -185,8 +185,12 @@ export function cdMarkup(id, size) {
   return `<div class="cd"><div class="cd-spin"><div class="cd-print" style="background-image:url('${art}')"></div></div><div class="cd-light" style="background-image:url('${light}')"></div></div>`;
 }
 
-/** A square picture of the chosen disc on a pink card, for the phone's media notification and lock screen. */
-export async function discCover(id, S = 512, angle = 0) {
+/** The still lamp-light overlay (a transparent PNG data URL), for drawing a disc elsewhere. */
+export function discLight(size = 720) { return lightArt(size); }
+
+/** A square picture of the chosen disc on a pink card, for the phone's media notification and lock screen.
+ *  With card: false it is just the disc on a transparent background (for the Android widget). */
+export async function discCover(id, S = 512, angle = 0, { card = true } = {}) {
   const src = discArt(id, 640);
   const img = await new Promise((ok, bad) => { const i = new Image(); if (/^https?:/.test(src)) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = bad; i.src = src; });
   const light = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = lightArt(720); });
@@ -197,15 +201,19 @@ export async function discCover(id, S = 512, angle = 0) {
   // card in the theme's own colours (the phone tints the notification from this picture)
   const bg = g.createLinearGradient(0, 0, S, S);
   bg.addColorStop(0, v('--desk', '#b89ba1')); bg.addColorStop(1, v('--desk-2', '#8f7479'));
-  g.fillStyle = bg; g.fillRect(0, 0, S, S);
-  const glow = g.createRadialGradient(S / 2, S / 2, S * 0.05, S / 2, S / 2, S * 0.6);
-  glow.addColorStop(0, v('--accent', '#e0788e')); glow.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalAlpha = 0.45; g.fillStyle = glow; g.fillRect(0, 0, S, S);
-  g.globalAlpha = 1;
-  const c = S / 2, R = S * 0.17;
+  if (card) {
+    g.fillStyle = bg; g.fillRect(0, 0, S, S);
+    const glow = g.createRadialGradient(S / 2, S / 2, S * 0.05, S / 2, S / 2, S * 0.6);
+    glow.addColorStop(0, v('--accent', '#e0788e')); glow.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = 0.45; g.fillStyle = glow; g.fillRect(0, 0, S, S);
+    g.globalAlpha = 1;
+  }
+  const c = S / 2, R = card ? S * 0.17 : S / 2;
   // shadow
-  g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = S * 0.04; g.shadowOffsetY = S * 0.012;
-  g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.restore();
+  if (card) {
+    g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = S * 0.04; g.shadowOffsetY = S * 0.012;
+    g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.restore();
+  }
   const full = DISCS.find((x) => x.id === id)?.full;
   if (full) {
     g.save(); g.translate(c, c); g.rotate(angle); g.drawImage(img, -R, -R, R * 2, R * 2); g.restore();
@@ -233,7 +241,9 @@ export async function discCover(id, S = 512, angle = 0) {
   g.beginPath(); g.arc(c, c, R * R_PRINT, 0, Math.PI * 2); g.arc(c, c, R * R_HOLE, 0, Math.PI * 2, true);
   g.fillStyle = 'rgba(255,255,255,.28)'; g.fill('evenodd');
   // punch the hole back to the card
-  g.save(); g.beginPath(); g.arc(c, c, R * R_HOLE, 0, Math.PI * 2); g.clip(); g.fillStyle = bg; g.fillRect(0, 0, S, S); g.restore();
+  g.save(); g.beginPath(); g.arc(c, c, R * R_HOLE, 0, Math.PI * 2); g.clip();
+  if (card) { g.fillStyle = bg; g.fillRect(0, 0, S, S); } else g.clearRect(0, 0, S, S);
+  g.restore();
   // lamp light, rim and grooves
   g.drawImage(light, c - R, c - R, R * 2, R * 2);
   return cv.toDataURL('image/png');

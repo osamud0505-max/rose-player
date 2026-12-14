@@ -1,0 +1,53 @@
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'index.html', 'css/**', 'js/**', 'assets/**', 'icons/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', 'index.html', 'css/**', 'js/**', 'assets/**', 'icons/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../RosePlayer.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RosePlayer-apk
+          path: RosePlayer.apk
+
+      # On main, keep one always-current download link:
+      # https://github.com/<owner>/rose-player/releases/download/android-latest/RosePlayer.apk
+      - name: Publish to the android-latest release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag -f android-latest
+          git push -f origin android-latest
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest RosePlayer.apk --clobber
+            gh release edit android-latest --title "Rose Player for Android (latest)" --notes "Built from ${GITHUB_SHA::7}. Download RosePlayer.apk on your phone and open it to install."
+          else
+            gh release create android-latest RosePlayer.apk --prerelease --title "Rose Player for Android (latest)" --notes "Built from ${GITHUB_SHA::7}. Download RosePlayer.apk on your phone and open it to install."
+          fi

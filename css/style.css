@@ -809,3 +809,10 @@ svg { width: 1em; height: 1em; fill: currentColor; }
   background: var(--accent);
   box-shadow: 0 0 5px var(--accent), inset 0 -1px 1px rgba(0,0,0,.35);
 }
+
+/* Android app setup sheet */
+.steps { margin: 4px 0 12px; padding-left: 20px; font-size: 13px; }
+.steps li { margin: 4px 0; }
+.btn-row { display: flex; gap: 6px; margin: 8px 0 4px; }
+.btn-row .pill { flex: 1; }
+#setupNative .pill.primary { width: 100%; }

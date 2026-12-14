@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Rose Player</string>
+    <string name="widget_name">Rose Player</string>
+    <string name="widget_desc">Disc, song and controls for what YouTube Music is playing</string>
+</resources>
