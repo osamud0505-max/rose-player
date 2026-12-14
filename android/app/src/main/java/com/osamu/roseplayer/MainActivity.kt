@@ -1,7 +1,6 @@
 package com.osamu.roseplayer
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.TextView
@@ -53,6 +52,8 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // If the last run crashed, show that error before doing anything that might crash again.
+        if (showCrashScreen()) return
         NowPlaying.init(this)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -150,31 +151,47 @@ class MainActivity : ComponentActivity() {
         })
 
         web.loadUrl("https://appassets.androidplatform.net/assets/web/index.html")
-        showLastCrash()
     }
 
-    /** Shows the error from the last crash once, with a button to copy it. */
-    private fun showLastCrash() {
+    /** A plain screen (no WebView) with the last crash, a Copy button and Try again. Returns false if there was no crash. */
+    private fun showCrashScreen(): Boolean {
         val f = RoseApp.crashFile(application)
-        if (!f.exists()) return
-        val text = try { f.readText() } catch (_: Throwable) { "" }
-        f.delete()
-        if (text.isBlank()) return
-        val body = TextView(this).apply {
-            setTextIsSelectable(true)
-            textSize = 11f
-            setPadding(40, 20, 40, 20)
-            setText(text)
+        val text = try { if (f.exists()) f.readText() else "" } catch (_: Throwable) { "" }
+        if (text.isBlank()) return false
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val col = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad * 3, pad, pad)
+            setBackgroundColor(0xFFF6ECEE.toInt())
         }
-        AlertDialog.Builder(this)
-            .setTitle("Rose Player crashed last time")
-            .setMessage("Tap Copy and paste this to Claude so it can be fixed.")
-            .setView(ScrollView(this).apply { addView(body) })
-            .setPositiveButton("Copy") { _, _ ->
+        col.addView(TextView(this).apply {
+            textSize = 18f
+            setTextColor(0xFF4A3439.toInt())
+            setText("Rose Player crashed. Tap Copy and paste this to Claude.")
+        })
+        val row = android.widget.LinearLayout(this).apply { setPadding(0, pad / 2, 0, pad / 2) }
+        row.addView(android.widget.Button(this).apply {
+            setText("Copy")
+            setOnClickListener {
                 (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Rose Player crash", text))
+                setText("Copied ✓")
             }
-            .setNegativeButton("Close", null)
-            .show()
+        })
+        row.addView(android.widget.Button(this).apply {
+            setText("Try again")
+            setOnClickListener { f.delete(); recreate() }
+        })
+        col.addView(row)
+        col.addView(ScrollView(this).apply {
+            addView(TextView(this@MainActivity).apply {
+                setTextIsSelectable(true)
+                textSize = 11f
+                setTextColor(0xFF222222.toInt())
+                setText(text)
+            })
+        }, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(col)
+        return true
     }
 
     private fun showProblem(root: FrameLayout, message: String, e: Throwable) {
