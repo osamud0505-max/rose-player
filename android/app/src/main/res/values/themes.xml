@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.RosePlayer" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/desk</item>
+        <item name="android:statusBarColor">@color/desk</item>
+        <item name="android:navigationBarColor">@color/desk</item>
+    </style>
+</resources>

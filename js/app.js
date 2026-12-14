@@ -1,12 +1,15 @@
-// Rose Player: UI wiring. State flows one way: Spotify -> `state` -> render().
+// Rose Player: UI wiring. State flows one way: Spotify (or, in the Android app, YouTube Music) -> `state` -> render().
 import * as auth from './auth.js';
-import { api, ApiError } from './api.js?v=5';
+import { api as spotifyApi, ApiError } from './api.js?v=5';
+import { NATIVE, nativeApi, native, YTM_PKG } from './native.js?v=1';
 import { THEMES, applyTheme, savedTheme } from './themes.js?v=5';
 import { createVisualizer } from './visualizer.js?v=5';
-import { DISCS, cdMarkup, discCover, savedDisc, saveDisc, setCustomArt, setSongArt, songArtNow } from './discs.js?v=17';
+import { DISCS, cdMarkup, discCover, discLight, savedDisc, saveDisc, setCustomArt, setSongArt, songArtNow } from './discs.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo');
+// In the Android app, YouTube Music plays and Rose Player is its remote (see js/native.js).
+const api = NATIVE ? nativeApi : spotifyApi;
 
 const state = {
   loggedIn: false,
@@ -49,7 +52,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
-const BUILD = 'B30';
+const BUILD = 'B31';
 function setFill(input) {
   const pct = (input.value - input.min) / (input.max - input.min) * 100;
   input.style.setProperty('--fill', `${pct}%`);
@@ -72,8 +75,11 @@ function render() {
   $('lcdState').classList.toggle('off', !state.isPlaying);
 
   $('chipVol').textContent = state.volume == null ? '--' : String(state.volume);
-  $('chipDevice').textContent = '∞ ' + (state.device ? state.device.name.toUpperCase() : (state.loggedIn ? 'NO DEVICE' : 'NOT CONNECTED'));
-  $('chipSrc').textContent = !state.device ? '--' : (state.device.id && state.device.id === sdkDeviceId ? 'APP' : 'SPOT');
+  $('chipDevice').textContent = '∞ ' + (state.device ? state.device.name.toUpperCase()
+    : (state.loggedIn ? (NATIVE ? 'NOTHING PLAYING' : 'NO DEVICE') : (NATIVE ? 'NO ACCESS' : 'NOT CONNECTED')));
+  $('chipSrc').textContent = !state.device ? '--'
+    : NATIVE ? (state.device.id === YTM_PKG ? 'YTM' : 'APP')
+    : (state.device.id && state.device.id === sdkDeviceId ? 'APP' : 'SPOT');
   $('ledShuf').classList.toggle('on', state.shuffle);
   $('ledRpt').classList.toggle('on', state.repeat !== 'off');
   $('flagShuf').classList.toggle('on', state.shuffle);
@@ -90,8 +96,8 @@ function render() {
 
   let text;
   if (t) text = `${t.artists} - ${t.name}  (${fmt(t.durationMs)})`;
-  else if (!state.loggedIn) text = 'ROSE PLAYER  ✿  TAP ☰ TO CONNECT SPOTIFY';
-  else text = 'ROSE PLAYER  ✿  PICK SOMETHING FROM THE LIBRARY';
+  else if (!state.loggedIn) text = NATIVE ? 'ROSE PLAYER  ✿  TAP ☰ TO LET ROSE PLAYER SEE YOUTUBE MUSIC' : 'ROSE PLAYER  ✿  TAP ☰ TO CONNECT SPOTIFY';
+  else text = NATIVE ? 'ROSE PLAYER  ✿  PLAY SOMETHING IN YOUTUBE MUSIC' : 'ROSE PLAYER  ✿  PICK SOMETHING FROM THE LIBRARY';
   if (text !== lastMarquee) {
     lastMarquee = text;
     const m = $('marquee');
@@ -101,7 +107,9 @@ function render() {
   }
 
   $('metaTitle').textContent = t ? t.name : 'Nothing spinning';
-  $('metaArtist').textContent = t ? t.artists : (state.loggedIn ? 'Pick a playlist in Library' : 'Connect Spotify to start');
+  $('metaArtist').textContent = t ? t.artists
+    : NATIVE ? (state.loggedIn ? 'Play something in YouTube Music' : 'Tap ☰ to set up')
+    : (state.loggedIn ? 'Pick a playlist in Library' : 'Connect Spotify to start');
   $('metaAlbum').textContent = t?.album ? t.album.toUpperCase() : '';
   $('disc').classList.toggle('spinning', state.isPlaying);
   if (t?.id !== lastTrackId) {
@@ -129,7 +137,7 @@ function tick() {
     s.value = dur ? Math.round((p / dur) * 1000) : 0;
     setFill(s);
   }
-  if (t && state.isPlaying && p >= dur - 50) schedulePoll(600);
+  if (t && state.isPlaying && dur > 0 && p >= dur - 50) schedulePoll(600);
 }
 setInterval(tick, 250);
 
@@ -175,8 +183,36 @@ function fromSdk(s) {
   state.device = { id: sdkDeviceId, name: 'This device', type: 'Computer', supportsVolume: true };
 }
 
+// The Android app reports YouTube Music's state (pushed on every change, polled as a backstop).
+let lastAccess = null;
+function fromNative(s) {
+  if (!s) return;
+  state.loggedIn = !!s.access;
+  if (lastAccess === false && s.access) { closeSheet(); toast('Rose Player can see YouTube Music now ✿'); }
+  lastAccess = !!s.access;
+  if (!$('sheet').hidden) renderNativeSheet();
+  if (!s.active) { state.track = null; state.isPlaying = false; state.device = null; return; }
+  state.track = s.title || s.artist ? {
+    id: s.id, uri: s.id, name: s.title, artists: s.artist, album: s.album, art: s.art || '', durationMs: s.durationMs || 0,
+  } : null;
+  state.isPlaying = !!s.playing;
+  state.progressMs = s.positionMs || 0;
+  state.updatedAt = performance.now();
+  if (s.shuffle != null) state.shuffle = !!s.shuffle;
+  if (s.repeat != null) state.repeat = { off: 'off', all: 'context', one: 'track' }[s.repeat] || 'off';
+  if (s.volume != null) state.volume = s.volume;
+  state.device = { id: s.pkg, name: s.appName || 'Player', type: 'App', supportsVolume: true };
+}
+window.__roseNative = (s) => { fromNative(s); render(); };
+
 async function poll() {
   clearTimeout(pollTimer);
+  if (NATIVE) {
+    if (document.hidden) return;
+    try { fromNative(await api.playback()); render(); } catch (e) { console.warn(e); }
+    pollTimer = setTimeout(poll, 3000);
+    return;
+  }
   if (!state.loggedIn || document.hidden) return;
   try {
     fromApi(await api.playback());
@@ -192,7 +228,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) poll
 
 // ---------------------------------------------------------------- in-app playback (Web Playback SDK)
 function initSdk() {
-  if (outputMode !== 'browser' || sdkPlayer || !state.loggedIn || !window.Spotify) return;
+  if (NATIVE || outputMode !== 'browser' || sdkPlayer || !state.loggedIn || !window.Spotify) return;
   sdkPlayer = new window.Spotify.Player({
     name: 'Rose Player',
     getOAuthToken: (cb) => { auth.accessToken().then((t) => cb(t)); },
@@ -378,6 +414,11 @@ function renderLib() {
 }
 async function loadLibrary(force = false) {
   const box = $('libList');
+  if (NATIVE) {
+    box.innerHTML = '<div class="li-empty">YouTube Music doesn’t let other apps see your playlists or library, so pick what to play in YouTube Music. Rose Player follows along and controls it.</div>' +
+      '<button class="li" id="libOpenYtm"><span class="ph" style="background:linear-gradient(135deg,var(--accent),var(--spec-hi))"></span><span class="txt"><div class="t1">Open YouTube Music</div><div class="t2">Choose a playlist, album or mix there</div></span></button>';
+    return;
+  }
   if (!state.loggedIn) { box.innerHTML = '<div class="li-empty">Connect Spotify to see your playlists.</div>'; return; }
   if (libLoaded && !force) return;
   box.innerHTML = '<div class="li-empty">Loading…</div>';
@@ -414,7 +455,7 @@ function rowMenu(row) {
 }
 $('libList').addEventListener('pointerdown', (ev) => {
   const row = ev.target.closest('.li');
-  if (!row) return;
+  if (!row || NATIVE) return;
   holdFired = false;
   holdXY = [ev.clientX, ev.clientY];
   clearTimeout(holdTimer);
@@ -434,6 +475,7 @@ $('libList').addEventListener('contextmenu', (ev) => {
 $('libList').addEventListener('click', (ev) => {
   const row = ev.target.closest('.li');
   if (!row) return;
+  if (row.id === 'libOpenYtm') { native.openPlayer(); return; }
   if (holdFired) { holdFired = false; ev.preventDefault(); ev.stopPropagation(); return; }
   document.querySelectorAll('#libList .li').forEach((r) => r.classList.toggle('sel', r === row));
   openTracks(row.dataset.liked
@@ -563,6 +605,14 @@ $('btnPlayAll').addEventListener('click', () => playFromView(null));
 
 async function loadDevices() {
   const box = $('devList');
+  if (NATIVE) {
+    if (!state.loggedIn) { box.innerHTML = '<div class="li-empty">Tap ☰ and allow notification access first.</div>'; return; }
+    const list = native.sources();
+    box.innerHTML = list.length ? list.map((p) =>
+      `<button class="li${p.current ? ' sel' : ''}" data-pkg="${esc(p.pkg)}"><span class="ph" style="display:grid;place-items:center;font-size:18px">${p.pkg === YTM_PKG ? '▶' : '🎵'}</span><span class="txt"><div class="t1">${esc(p.name)}${p.current ? ' ✓' : ''}</div><div class="t2">${p.playing ? 'Playing' : 'Paused'}${p.title ? ' · ' + esc(p.title) : ''}</div></span></button>`).join('')
+      : '<div class="li-empty">No music app is open. Start a song in YouTube Music, then tap Refresh.</div>';
+    return;
+  }
   if (!state.loggedIn) { box.innerHTML = '<div class="li-empty">Connect Spotify first.</div>'; return; }
   box.innerHTML = '<div class="li-empty">Looking for devices…</div>';
   try {
@@ -580,6 +630,8 @@ async function loadDevices() {
   }
 }
 $('devList').addEventListener('click', (ev) => {
+  const app = ev.target.closest('.li[data-pkg]');
+  if (app) { native.pickSource(app.dataset.pkg); setTimeout(() => { poll(); loadDevices(); }, 300); return; }
   const row = ev.target.closest('.li[data-id]');
   if (!row) return;
   run(() => api.transfer(row.dataset.id, true), { pollAfter: 900 }).then(() => setTimeout(loadDevices, 1200));
@@ -611,8 +663,24 @@ $('skinNext').addEventListener('click', () => pickSkin(skinCursor + 1, false));
 $('skinSwitch').addEventListener('click', () => pickSkin(skinCursor, true));
 
 // ---------------------------------------------------------------- setup sheet
+function renderNativeSheet() {
+  const ok = state.loggedIn;
+  $('nativeStatus').innerHTML = ok
+    ? 'Rose Player can see YouTube Music. ✿ Play something there and it shows up here and on the widget.'
+    : 'Rose Player needs <b>notification access</b> to see what YouTube Music is playing and to send play, pause and skip.';
+  $('nativeSteps').hidden = ok;
+  $('btnAccess').textContent = ok ? 'Notification access settings' : 'Allow notification access';
+  $('nativeVer').textContent = `Rose Player ${native.version() || ''} · ${BUILD}`;
+}
 function openSheet() {
   $('sheet').hidden = false;
+  if (NATIVE) {
+    $('setupLoggedOut').hidden = true;
+    $('setupLoggedIn').hidden = true;
+    $('setupNative').hidden = false;
+    renderNativeSheet();
+    return;
+  }
   $('setupLoggedOut').hidden = state.loggedIn;
   $('setupLoggedIn').hidden = !state.loggedIn;
   $('clientId').value = auth.getClientId();
@@ -696,7 +764,7 @@ async function buildCovers(key) {
   if (coverFor === key) { coverFrames = urls; coverFrame = 0; updateMediaSession(); }
 }
 function updateMediaSession() {
-  if (!('mediaSession' in navigator)) return;
+  if (NATIVE || !('mediaSession' in navigator)) return;
   const ms = navigator.mediaSession;
   const t = state.track;
   if (!t) return;
@@ -727,7 +795,7 @@ function setSpinNote(on) {
   try { localStorage.setItem('rp.spinNote2', on ? 'on' : 'off'); } catch { /* ignore */ }
   updateMediaSession();
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // The Spotify SDK plays its audio inside its own hidden iframe, so the phone's media notification
 // reads THAT frame (no song info, so it falls back to the site name and icon) and ignores ours.
@@ -748,6 +816,7 @@ const keepAlive = (() => {
   return a;
 })();
 function syncKeepAlive() {
+  if (NATIVE) return;
   const want = outputMode === 'browser' && state.isPlaying && !!sdkDeviceId && state.device?.id === sdkDeviceId;
   if (want && keepAlive.paused) keepAlive.play().then(() => { metaRefresh(); }).catch(() => {});
   else if (!want && !keepAlive.paused) keepAlive.pause();
@@ -763,7 +832,24 @@ if ('mediaSession' in navigator) {
   h('previoustrack', () => $('btnPrev').click());
   h('seekto', (d) => { if (d.seekTime != null) run(() => api.seek(Math.round(d.seekTime * 1000))); });
 }
-document.addEventListener('themechange', () => { coverFor = ''; updateMediaSession(); });
+document.addEventListener('themechange', () => { coverFor = ''; updateMediaSession(); syncWidget(); });
+
+// Hand the chosen disc and theme colors to the Android home-screen widget.
+let widgetTimer = 0;
+function syncWidget() {
+  if (!NATIVE) return;
+  clearTimeout(widgetTimer);
+  widgetTimer = setTimeout(async () => {
+    const id = savedDisc();
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n) => cs.getPropertyValue(n).trim();
+    const colors = { shell: v('--shell'), lcdBg: v('--lcd-bg'), lcdFg: v('--lcd-fg'), ink: v('--ink'), accent: v('--accent') };
+    let png = '';
+    // the Song Cover disc is drawn by the app itself from the album art, so it stays current
+    if (id !== 'songcover') try { png = await discCover(id, 320, 0, { card: false }); } catch { /* keep the last one */ }
+    native.setDisc(id, png, discLight(320), colors);
+  }, 150);
+}
 
 // ---------------------------------------------------------------- boot
 async function boot() {
@@ -780,6 +866,15 @@ async function boot() {
     render();
     return;
   }
+  if (NATIVE) {
+    setupNativeUi();
+    fromNative(native.state());
+    render();
+    poll();
+    syncWidget();
+    if (!state.loggedIn) openSheet();
+    return;
+  }
   try {
     if (await auth.handleRedirect()) toast('Connected to Spotify ✿');
   } catch (e) { sheetError(e.message); }
@@ -793,11 +888,26 @@ async function boot() {
   if (window.__sdkReady) initSdk();
   poll();
 }
+function setupNativeUi() {
+  document.body.classList.add('native');
+  document.querySelector('#pane-dev .emboss').innerHTML = '<i class="led"></i>PLAYER <small>APPS</small>';
+  document.querySelector('.tab[data-pane="pane-dev"]').textContent = 'APPS';
+  $('devHint').textContent = 'Rose Player follows YouTube Music. If another music app is open too, pick which one to show here.';
+  const open = document.querySelector('.open-sp');
+  open.textContent = 'Open YouTube Music';
+  open.addEventListener('click', (ev) => { ev.preventDefault(); native.openPlayer(); });
+  $('btnAccess').addEventListener('click', () => native.openAccessSettings());
+  $('btnAppInfo').addEventListener('click', () => native.openAppInfo());
+  $('btnOpenYtm').addEventListener('click', () => { closeSheet(); native.openPlayer(); });
+}
 boot();
 
 // ---------------------------------------------------------------- menus (File / Play / Options / View / Help)
 const MENUS = {
-  file: () => [
+  file: () => NATIVE ? [
+    ['Open YouTube Music', () => native.openPlayer()],
+    ['Notification access…', openSheet],
+  ] : [
     state.loggedIn ? ['Disconnect Spotify', () => $('btnLogout').click()] : ['Connect Spotify…', openSheet],
     ['Setup…', openSheet],
   ],
@@ -817,14 +927,16 @@ const MENUS = {
     ['Show time remaining', () => { showRemaining = !showRemaining; tick(); }, '', showRemaining],
     ['Button clicks', () => setClicks(!clicksOn), '', clicksOn],
     ['Windowshade mode', () => $('window').classList.toggle('shaded'), '', $('window').classList.contains('shaded')],
-    ['Play through Spotify app', () => setOutput('app'), '', outputMode === 'app'],
-    ['Play inside Rose Player', () => setOutput('browser'), '', outputMode === 'browser'],
-    ['Spin disc in notification', () => setSpinNote(!spinNote), '', spinNote],
+    ...(NATIVE ? [] : [
+      ['Play through Spotify app', () => setOutput('app'), '', outputMode === 'app'],
+      ['Play inside Rose Player', () => setOutput('browser'), '', outputMode === 'browser'],
+      ['Spin disc in notification', () => setSpinNote(!spinNote), '', spinNote],
+    ]),
   ],
   view: () => [
     ['Now spinning', () => showPane('pane-disc')],
     ['Playlists', () => showPane('pane-lib')],
-    ['Devices', () => showPane('pane-dev')],
+    [NATIVE ? 'Player apps' : 'Devices', () => showPane('pane-dev')],
     ['Color themes', () => showPane('pane-skin')],
   ],
   help: () => [
@@ -932,7 +1044,7 @@ $('discGrid').addEventListener('click', (ev) => {
   const c = ev.target.closest('.case');
   if (!c) return;
   if (c.dataset.id === 'custom') { $('discFile').click(); return; }
-  saveDisc(c.dataset.id); coverFor = ''; updateMediaSession();
+  saveDisc(c.dataset.id); coverFor = ''; updateMediaSession(); syncWidget();
   renderDisc();
   renderDiscGrid();
 });
@@ -942,10 +1054,20 @@ $('discFile').addEventListener('change', async () => {
   if (!f) return;
   try {
     await setCustomArt(f);
-    saveDisc('custom'); coverFor = ''; updateMediaSession();
+    saveDisc('custom'); coverFor = ''; updateMediaSession(); syncWidget();
     renderDisc();
     renderDiscGrid();
     toast('Printed your picture on a disc ✿');
   } catch { toast('Couldn’t use that picture. Try a smaller one.'); }
 });
 MENUS.view = ((orig) => () => [...orig(), '-', ['Pick a disc…', () => { showPane('pane-disc'); showDiscPicker(true); }]])(MENUS.view);
+
+// Android back button: close whatever is open before leaving the app.
+window.__roseBack = () => {
+  if (openMenu) { closeMenu(); return true; }
+  if (!$('sheet').hidden) { closeSheet(); return true; }
+  if (!$('discPicker').hidden) { showDiscPicker(false); return true; }
+  if (view) { view = null; showTrackView(false); return true; }
+  if (!$('pane-disc').classList.contains('active')) { showPane('pane-disc'); return true; }
+  return false;
+};

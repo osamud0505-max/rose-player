@@ -1,0 +1,8 @@
+<resources>
+    <color name="desk">#cfb3b8</color>
+    <color name="shell">#dcc4c8</color>
+    <color name="edge">#6b5257</color>
+    <color name="lcd_bg">#4a4245</color>
+    <color name="lcd_fg">#f3e2e5</color>
+    <color name="ink">#4a3439</color>
+</resources>
