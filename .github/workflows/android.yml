@@ -56,7 +56,7 @@ jobs:
   smoke-test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -79,21 +79,24 @@ jobs:
             adb install -r RosePlayer.apk
             adb logcat -c
             adb shell am start -W -n com.osamu.roseplayer/.MainActivity
-            sleep 20
-            adb logcat -d > logcat.txt
-            adb exec-out screencap -p > screen.png
-            adb shell pidof com.osamu.roseplayer > pid.txt || true
+            sleep 12
+            timeout 60 adb exec-out screencap -p > screen.png || true
+            timeout 60 adb shell pidof com.osamu.roseplayer > pid.txt || true
+            timeout 60 adb logcat -d -b crash > crash.txt || true
+            timeout 90 adb logcat -d -t 3000 > logcat.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: smoke-test
           path: |
+            crash.txt
             logcat.txt
             screen.png
 
       - name: Check it stayed open
         run: |
-          grep -A40 "FATAL EXCEPTION" logcat.txt && exit 1
+          cat crash.txt
+          grep -A40 "FATAL EXCEPTION" crash.txt logcat.txt && exit 1
           test -s pid.txt || { echo "Rose Player is not running"; exit 1; }
           echo "Rose Player opened and is running."
