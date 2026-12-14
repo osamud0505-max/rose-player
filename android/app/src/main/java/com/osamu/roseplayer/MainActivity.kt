@@ -1,6 +1,11 @@
 package com.osamu.roseplayer
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.TextView
+import android.widget.ScrollView
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -30,7 +35,8 @@ import java.io.ByteArrayInputStream
  * small bridge (window.RoseAndroid) to YouTube Music's now-playing info and controls.
  */
 class MainActivity : ComponentActivity() {
-    private lateinit var web: WebView
+    private var webOrNull: WebView? = null
+    private val web: WebView get() = webOrNull!!
     private var fileCallback: ValueCallback<Array<Uri>>? = null
 
     private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -68,7 +74,15 @@ class MainActivity : ComponentActivity() {
             }
             .build()
 
-        web = WebView(this)
+        val created = try {
+            WebView(this)
+        } catch (e: Throwable) {
+            // Usually "Android System WebView" is missing, disabled or mid-update.
+            showProblem(root, "Rose Player couldn't start Android System WebView, which draws its screen. " +
+                "Open the Play Store, search for Android System WebView and update or enable it, then open Rose Player again.", e)
+            return
+        }
+        webOrNull = created
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -110,48 +124,89 @@ class MainActivity : ComponentActivity() {
         })
 
         web.loadUrl("https://appassets.androidplatform.net/assets/web/index.html")
+        showLastCrash()
+    }
+
+    /** Shows the error from the last crash once, with a button to copy it. */
+    private fun showLastCrash() {
+        val f = RoseApp.crashFile(application)
+        if (!f.exists()) return
+        val text = try { f.readText() } catch (_: Throwable) { "" }
+        f.delete()
+        if (text.isBlank()) return
+        val body = TextView(this).apply {
+            setTextIsSelectable(true)
+            textSize = 11f
+            setPadding(40, 20, 40, 20)
+            setText(text)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Rose Player crashed last time")
+            .setMessage("Tap Copy and paste this to Claude so it can be fixed.")
+            .setView(ScrollView(this).apply { addView(body) })
+            .setPositiveButton("Copy") { _, _ ->
+                (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Rose Player crash", text))
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showProblem(root: FrameLayout, message: String, e: Throwable) {
+        val text = message + "\n\n" + e.stackTraceToString().take(3000)
+        root.addView(ScrollView(this).apply {
+            addView(TextView(this@MainActivity).apply {
+                setTextIsSelectable(true)
+                setPadding(48, 48, 48, 48)
+                setText(text)
+            })
+        })
+        setContentView(root)
     }
 
     override fun onResume() {
         super.onResume()
-        web.onResume()
-        NowPlaying.start(this)
+        webOrNull?.onResume()
+        safe { NowPlaying.start(this) }
         NowPlaying.addListener(onChange)
         push()
     }
 
     override fun onPause() {
         NowPlaying.removeListener(onChange)
-        web.onPause()
+        webOrNull?.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
-        web.destroy()
+        webOrNull?.destroy()
         super.onDestroy()
     }
 
     private fun push() {
-        if (!::web.isInitialized) return
-        val json = NowPlaying.stateJson()
-        web.post { web.evaluateJavascript("window.__roseNative && window.__roseNative($json)", null) }
+        val w = webOrNull ?: return
+        val json = safe { NowPlaying.stateJson() } ?: return
+        w.post { w.evaluateJavascript("window.__roseNative && window.__roseNative($json)", null) }
     }
 
     /** What the web UI can call. Methods run on a background thread. */
     inner class Bridge {
-        @JavascriptInterface fun state(): String = NowPlaying.stateJson()
+        // An exception thrown here would close the whole app, so every call is guarded.
+        @JavascriptInterface fun state(): String = safe { NowPlaying.stateJson() } ?: "{\"access\":false,\"active\":false}"
 
-        @JavascriptInterface fun command(name: String, arg: String): String = NowPlaying.command(name, arg)
+        @JavascriptInterface fun command(name: String, arg: String): String =
+            try { NowPlaying.command(name, arg) } catch (e: Throwable) { "That didn’t work: ${e.message}" }
 
-        @JavascriptInterface fun hasAccess(): Boolean = NowPlaying.hasAccess(this@MainActivity)
+        @JavascriptInterface fun hasAccess(): Boolean = safe { NowPlaying.hasAccess(this@MainActivity) } ?: false
 
-        @JavascriptInterface fun sources(): String = NowPlaying.sourcesJson()
+        @JavascriptInterface fun sources(): String = safe { NowPlaying.sourcesJson() } ?: "[]"
 
-        @JavascriptInterface fun pickSource(pkg: String) = NowPlaying.pickSource(pkg)
+        @JavascriptInterface fun pickSource(pkg: String) { safe { NowPlaying.pickSource(pkg) } }
 
-        @JavascriptInterface fun openPlayer() = NowPlaying.openPlayer(this@MainActivity)
+        @JavascriptInterface fun openPlayer() { safe { NowPlaying.openPlayer(this@MainActivity) } }
 
-        @JavascriptInterface fun openAccessSettings() {
+        @JavascriptInterface fun openAccessSettings() { safe { openAccess() } }
+
+        private fun openAccess() {
             val i = if (Build.VERSION.SDK_INT >= 30) {
                 Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
                     Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
@@ -167,17 +222,27 @@ class MainActivity : ComponentActivity() {
 
         /** App info, where "Allow restricted settings" lives on Android 13 and later. */
         @JavascriptInterface fun openAppInfo() {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            safe { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         }
 
         /** The chosen disc as a PNG (data URL), its id, the disc lighting overlay, and theme colors, for the widget. */
         @JavascriptInterface fun setDisc(id: String, discPng: String, lightPng: String, colorsJson: String) {
-            WidgetArt.save(this@MainActivity, id, discPng, lightPng, colorsJson)
-            RoseWidget.updateAll(this@MainActivity)
+            safe {
+                WidgetArt.save(this@MainActivity, id, discPng, lightPng, colorsJson)
+                RoseWidget.updateAll(this@MainActivity)
+            }
         }
 
         @JavascriptInterface fun version(): String = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: ""
         } catch (e: Exception) { "" }
     }
+}
+
+/** Runs [block]; if it throws, logs it and returns null instead of crashing the app. */
+inline fun <T> safe(block: () -> T): T? = try {
+    block()
+} catch (e: Throwable) {
+    android.util.Log.w("RosePlayer", "ignored error", e)
+    null
 }

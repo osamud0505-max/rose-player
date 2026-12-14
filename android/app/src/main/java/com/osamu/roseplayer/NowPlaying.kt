@@ -75,14 +75,14 @@ object NowPlaying {
                 listening = true
             }
             pick(m.getActiveSessions(component()))
-        } catch (e: SecurityException) {
+        } catch (e: Exception) {
             listening = false
             if (controller != null) attach(null)
         }
     }
 
     private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { list ->
-        pick(list ?: emptyList())
+        safe { pick(list ?: emptyList()) }
     }
 
     fun sessions(): List<MediaController> = try {
@@ -153,7 +153,7 @@ object NowPlaying {
 
     // Many updates arrive together (metadata, then state, then art); send one.
     private val fire = Runnable {
-        listeners.forEach { it() }
+        listeners.forEach { safe { it() } }
         RoseWidget.updateAll(app)
     }
     private fun changed() {

@@ -8,10 +8,10 @@ import android.service.notification.NotificationListenerService
  */
 class RoseListener : NotificationListenerService() {
     override fun onListenerConnected() {
-        NowPlaying.start(this)
+        safe { NowPlaying.start(this) }
     }
 
     override fun onListenerDisconnected() {
-        NowPlaying.start(this)
+        safe { NowPlaying.start(this) }
     }
 }
